@@ -1,0 +1,7 @@
+[
+  { "archivo": "politica_privacidad.md", "nombre": "Política de privacidad — Tienda Ejemplo SpA", "tipo": "politica_privacidad" },
+  { "archivo": "politica_privacidad_buena.md", "nombre": "Política de privacidad — Cafetería Modelo SpA (bien redactada)", "tipo": "politica_privacidad" },
+  { "archivo": "contrato_proveedor.md", "nombre": "Contrato de servicios — Ferretería Demo / Nube Muestra", "tipo": "contrato_proveedor" },
+  { "archivo": "consentimiento.md", "nombre": "Formulario de inscripción — Gimnasio Ficticio", "tipo": "consentimiento" },
+  { "archivo": "laboral.md", "nombre": "Reglamento interno (extracto) — Panadería Inventada Ltda.", "tipo": "laboral" }
+]

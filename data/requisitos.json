@@ -1,0 +1,458 @@
+{
+  "_fuente": "Ley 19.628 modificada por la Ley 21.719 (vigencia: 15-10-2027 según Ley 21.855). Artículos y obligaciones tomados de data/ley21719_extracto.md (texto oficial BCN/LeyChile). Pendiente: revisión de un abogado antes de uso real.",
+  "requisitos": [
+    {
+      "id": "P01",
+      "tipos": [
+        "politica_privacidad"
+      ],
+      "tema": "Deber de información",
+      "articulo": "Art. 14 ter b)",
+      "gravedad": "media",
+      "titulo": "Identificación del responsable",
+      "obligacion": "Debe individualizar al responsable de datos (razón social), su representante legal y el encargado de prevención o delegado, si existe.",
+      "que_buscar": "Razón social, RUT o datos que identifiquen a la empresa y a su representante legal."
+    },
+    {
+      "id": "P02",
+      "tipos": [
+        "politica_privacidad"
+      ],
+      "tema": "Deber de información",
+      "articulo": "Art. 14 ter c); Art. 11",
+      "gravedad": "alta",
+      "titulo": "Canal para que los titulares hagan solicitudes",
+      "obligacion": "Debe indicar el domicilio postal, correo electrónico, formulario de contacto o medio equivalente por el cual se reciben las solicitudes de los titulares.",
+      "que_buscar": "Un correo, formulario o dirección destinados explícitamente a ejercer derechos sobre los datos personales."
+    },
+    {
+      "id": "P03",
+      "tipos": [
+        "politica_privacidad"
+      ],
+      "tema": "Finalidad",
+      "articulo": "Art. 14 ter d); Art. 3° b)",
+      "gravedad": "alta",
+      "titulo": "Datos tratados y finalidades específicas",
+      "obligacion": "Debe informar las categorías de datos que trata y sus finalidades. Los fines deben ser específicos, explícitos y lícitos; no se pueden usar para fines distintos de los informados.",
+      "que_buscar": "Lista de datos recopilados y para qué se usa cada uno. Son falencias las finalidades vagas o abiertas, como 'otros fines que la empresa estime convenientes'."
+    },
+    {
+      "id": "P04",
+      "tipos": [
+        "politica_privacidad"
+      ],
+      "tema": "Licitud",
+      "articulo": "Art. 14 ter d); Arts. 12 y 13",
+      "gravedad": "alta",
+      "titulo": "Base de licitud del tratamiento",
+      "obligacion": "Debe informar la base de legitimidad de cada tratamiento: consentimiento, obligación legal, ejecución de un contrato, interés legítimo (indicando cuál) o defensa de derechos.",
+      "que_buscar": "Mención expresa de en qué se basa el tratamiento: consentimiento, contrato, obligación legal o interés legítimo."
+    },
+    {
+      "id": "P05",
+      "tipos": [
+        "politica_privacidad"
+      ],
+      "tema": "Cesión de datos",
+      "articulo": "Art. 14 ter d); Art. 15",
+      "gravedad": "alta",
+      "titulo": "Destinatarios y cesión de datos a terceros",
+      "obligacion": "Debe informar a quiénes se comunican o ceden los datos. Ceder datos a otro responsable requiere consentimiento del titular u otra base legal y debe constar por escrito; una cesión sin consentimiento cuando éste era necesario es nula.",
+      "que_buscar": "Destinatarios o categorías de destinatarios. Es contraria la cláusula que permite compartir datos con terceros 'sin aviso' o sin consentimiento."
+    },
+    {
+      "id": "P06",
+      "tipos": [
+        "politica_privacidad"
+      ],
+      "tema": "Derechos del titular",
+      "articulo": "Art. 14 ter f); Art. 4°",
+      "gravedad": "alta",
+      "titulo": "Informar todos los derechos del titular",
+      "obligacion": "Debe informar los derechos de acceso, rectificación, supresión, oposición, portabilidad y bloqueo. Son irrenunciables y no pueden limitarse por contrato.",
+      "que_buscar": "Mención de los seis derechos. Es parcial si solo menciona algunos (por ejemplo, solo acceso y rectificación)."
+    },
+    {
+      "id": "P07",
+      "tipos": [
+        "politica_privacidad"
+      ],
+      "tema": "Derechos del titular",
+      "articulo": "Art. 11 inc. 2°",
+      "gravedad": "media",
+      "titulo": "Plazo de respuesta a las solicitudes",
+      "obligacion": "El responsable debe acusar recibo y responder dentro de 30 días corridos, prorrogables una sola vez por 30 días más.",
+      "que_buscar": "Un plazo concreto de respuesta igual o menor a 30 días corridos. Es contraria una respuesta 'cuando sea posible' o sin plazo.",
+      "requiere": "\\d+\\s*d[ií]as"
+    },
+    {
+      "id": "P08",
+      "tipos": [
+        "politica_privacidad"
+      ],
+      "tema": "Derechos del titular",
+      "articulo": "Art. 14 ter g)",
+      "gravedad": "media",
+      "titulo": "Derecho a reclamar ante la Agencia",
+      "obligacion": "Debe informar que el titular puede recurrir ante la Agencia de Protección de Datos Personales si el responsable rechaza o no responde a tiempo su solicitud.",
+      "que_buscar": "Mención de la Agencia de Protección de Datos Personales o del derecho a reclamar ante la autoridad.",
+      "requiere": "agencia"
+    },
+    {
+      "id": "P09",
+      "tipos": [
+        "politica_privacidad"
+      ],
+      "tema": "Transferencia internacional",
+      "articulo": "Art. 14 ter h); Art. 27",
+      "gravedad": "media",
+      "titulo": "Transferencias internacionales informadas y con garantías",
+      "obligacion": "Si los datos se transfieren a otro país (por ejemplo, servidores o servicios en el extranjero), debe informarse a qué país y si ofrece un nivel adecuado de protección, y la transferencia debe tener una base: país adecuado, cláusulas contractuales u otra garantía.",
+      "que_buscar": "Mención del país de destino y de las garantías. Es parcial si solo dice que hay servidores 'fuera de Chile' sin indicar país ni garantías."
+    },
+    {
+      "id": "P10",
+      "tipos": [
+        "politica_privacidad"
+      ],
+      "tema": "Conservación",
+      "articulo": "Art. 14 ter i); Art. 3° c)",
+      "gravedad": "media",
+      "titulo": "Plazo de conservación de los datos",
+      "obligacion": "Debe informar durante cuánto tiempo se conservarán los datos. Solo pueden conservarse mientras sean necesarios para la finalidad; luego deben suprimirse o anonimizarse.",
+      "que_buscar": "Un plazo o criterio concreto de conservación y qué ocurre con los datos después.",
+      "requiere": "conserv|\\d+\\s*(d[ií]as|meses|a[ñn]os)"
+    },
+    {
+      "id": "P11",
+      "tipos": [
+        "politica_privacidad"
+      ],
+      "tema": "Seguridad",
+      "articulo": "Art. 14 ter e); Art. 14 quinquies",
+      "gravedad": "media",
+      "titulo": "Política y medidas de seguridad",
+      "obligacion": "Debe informar la política y las medidas de seguridad adoptadas para proteger los datos (por ejemplo, cifrado, control de acceso, respaldos).",
+      "que_buscar": "Medidas de seguridad concretas. Es parcial una frase genérica como 'medidas razonables' sin detallar."
+    },
+    {
+      "id": "P12",
+      "tipos": [
+        "politica_privacidad"
+      ],
+      "tema": "Deber de información",
+      "articulo": "Art. 14 ter a)",
+      "gravedad": "baja",
+      "titulo": "Fecha y versión de la política",
+      "obligacion": "La política de tratamiento de datos debe indicar su fecha y su versión.",
+      "que_buscar": "Fecha de vigencia o de actualización y número de versión del documento.",
+      "requiere": "versi[oó]n"
+    },
+    {
+      "id": "P13",
+      "tipos": [
+        "politica_privacidad"
+      ],
+      "tema": "Consentimiento",
+      "articulo": "Art. 14 ter k); Art. 12 inc. 4°",
+      "gravedad": "media",
+      "titulo": "Derecho a retirar el consentimiento",
+      "obligacion": "Cuando el tratamiento se basa en el consentimiento, debe informarse que puede retirarse en cualquier momento, sin expresión de causa y por un medio equivalente al usado para darlo. Seguir usando un sitio no equivale a consentir cambios.",
+      "que_buscar": "Mención de cómo revocar el consentimiento. Es contraria una cláusula que da por aceptados los cambios por el solo hecho de seguir usando el sitio.",
+      "requiere": "revoc|retir"
+    },
+    {
+      "id": "C01",
+      "tipos": [
+        "contrato_proveedor"
+      ],
+      "tema": "Contrato de encargo",
+      "articulo": "Art. 15 bis inc. 3°",
+      "gravedad": "alta",
+      "titulo": "Contenido mínimo del contrato de encargo",
+      "obligacion": "El contrato con quien trata datos por cuenta de la empresa debe establecer el objeto del encargo, su duración, la finalidad del tratamiento, el tipo de datos personales, las categorías de titulares y los derechos y obligaciones de las partes.",
+      "que_buscar": "Cláusulas que indiquen objeto, duración, finalidad, tipo de datos y a quiénes pertenecen. Es parcial si falta alguno de estos elementos."
+    },
+    {
+      "id": "C02",
+      "tipos": [
+        "contrato_proveedor"
+      ],
+      "tema": "Contrato de encargo",
+      "articulo": "Art. 15 bis inc. 1°",
+      "gravedad": "alta",
+      "titulo": "Tratamiento solo según instrucciones del responsable",
+      "obligacion": "El encargado solo puede tratar los datos conforme al encargo y a las instrucciones del responsable; tiene prohibido tratarlos para un objeto distinto del convenido o cederlos sin autorización expresa. Si lo hace, pasa a ser responsable y responde solidariamente.",
+      "que_buscar": "Cláusula que limite el uso a las instrucciones del cliente. Es contraria una cláusula que permita al proveedor usar los datos para sus propios fines o estadísticas."
+    },
+    {
+      "id": "C03",
+      "tipos": [
+        "contrato_proveedor"
+      ],
+      "tema": "Contrato de encargo",
+      "articulo": "Art. 15 bis inc. 3°",
+      "gravedad": "alta",
+      "titulo": "Subcontratación solo con autorización específica y escrita",
+      "obligacion": "El encargado no puede delegar todo o parte del encargo sin autorización específica y por escrito del responsable, y sigue siendo solidariamente responsable.",
+      "que_buscar": "Exigencia de autorización escrita para subcontratar. Es contraria una cláusula que permita subcontratar libremente o sin informar."
+    },
+    {
+      "id": "C04",
+      "tipos": [
+        "contrato_proveedor"
+      ],
+      "tema": "Confidencialidad",
+      "articulo": "Art. 14 bis; Art. 15 bis inc. 4°",
+      "gravedad": "media",
+      "titulo": "Deber de secreto del proveedor",
+      "obligacion": "El encargado y su personal deben guardar secreto sobre los datos personales, aun después de terminado el contrato.",
+      "que_buscar": "Cláusula de confidencialidad referida a los datos personales, que alcance al personal del proveedor y subsista tras el término."
+    },
+    {
+      "id": "C05",
+      "tipos": [
+        "contrato_proveedor"
+      ],
+      "tema": "Seguridad",
+      "articulo": "Art. 14 quinquies; Art. 15 bis inc. 4°",
+      "gravedad": "alta",
+      "titulo": "Medidas de seguridad del proveedor",
+      "obligacion": "El encargado debe aplicar medidas que aseguren la confidencialidad, integridad, disponibilidad y resiliencia, como cifrado o seudonimización, respaldos con capacidad de restauración y evaluación periódica de su eficacia.",
+      "que_buscar": "Obligaciones concretas de seguridad para el proveedor (cifrado, control de accesos, respaldos, pruebas).",
+      "requiere": "cifr|respald|segur"
+    },
+    {
+      "id": "C06",
+      "tipos": [
+        "contrato_proveedor"
+      ],
+      "tema": "Brechas de seguridad",
+      "articulo": "Art. 15 bis inc. 4°; Art. 14 sexies",
+      "gravedad": "alta",
+      "titulo": "Aviso de vulneraciones de seguridad al cliente",
+      "obligacion": "Ante una vulneración de seguridad, el encargado debe reportarla al responsable, para que éste pueda informar a la Agencia sin dilaciones indebidas y, si corresponde, a los titulares.",
+      "que_buscar": "Obligación del proveedor de avisar al cliente de incidentes de seguridad, idealmente con un plazo.",
+      "requiere": "incidente|vulneraci|brecha"
+    },
+    {
+      "id": "C07",
+      "tipos": [
+        "contrato_proveedor"
+      ],
+      "tema": "Conservación",
+      "articulo": "Art. 15 bis inc. final",
+      "gravedad": "alta",
+      "titulo": "Supresión o devolución de datos al término",
+      "obligacion": "Cumplido el servicio, los datos en poder del encargado deben ser suprimidos o devueltos al responsable.",
+      "que_buscar": "Cláusula de devolución o borrado al terminar el contrato. Es contraria una cláusula que permita al proveedor conservar los datos o respaldos a su criterio.",
+      "requiere": "devol|elimin|suprim|borr"
+    },
+    {
+      "id": "C08",
+      "tipos": [
+        "contrato_proveedor"
+      ],
+      "tema": "Transferencia internacional",
+      "articulo": "Art. 27; Art. 28",
+      "gravedad": "media",
+      "titulo": "Garantías si los datos salen de Chile",
+      "obligacion": "Si el proveedor o sus subcontratistas tratan los datos en el extranjero, la transferencia debe hacerse a un país adecuado o con garantías como cláusulas contractuales aprobadas, y el responsable debe poder acreditarlo.",
+      "que_buscar": "Indicación de dónde se almacenan los datos y garantías para transferencias internacionales."
+    },
+    {
+      "id": "K01",
+      "tipos": [
+        "consentimiento"
+      ],
+      "tema": "Consentimiento",
+      "articulo": "Art. 12 inc. 2°; Art. 2° p)",
+      "gravedad": "alta",
+      "titulo": "Consentimiento previo e inequívoco (acción afirmativa)",
+      "obligacion": "El consentimiento debe ser previo e inequívoco, mediante una declaración o una clara acción afirmativa del titular. Una casilla ya marcada no es una acción afirmativa.",
+      "que_buscar": "Casillas sin marcar que el titular debe marcar. Es contraria una casilla premarcada, como '[X] Acepto'."
+    },
+    {
+      "id": "K02",
+      "tipos": [
+        "consentimiento"
+      ],
+      "tema": "Consentimiento",
+      "articulo": "Art. 12 inc. 2°",
+      "gravedad": "alta",
+      "titulo": "Consentimiento específico por finalidad",
+      "obligacion": "El consentimiento debe ser específico en cuanto a su finalidad. Finalidades distintas (por ejemplo, prestar el servicio y enviar publicidad) requieren autorizaciones separadas.",
+      "que_buscar": "Casillas separadas para cada finalidad. Es contrario agrupar en una sola aceptación los términos, el tratamiento de datos y la publicidad."
+    },
+    {
+      "id": "K03",
+      "tipos": [
+        "consentimiento"
+      ],
+      "tema": "Consentimiento",
+      "articulo": "Art. 12 inc. 2°; Art. 14 ter",
+      "gravedad": "alta",
+      "titulo": "Consentimiento informado",
+      "obligacion": "Para que el consentimiento sea informado, el formulario debe indicar quién es el responsable, qué datos se tratan, para qué finalidades concretas y dónde consultar la política de privacidad.",
+      "que_buscar": "Identificación del responsable, finalidades concretas y referencia a la política de privacidad. Es contraria una autorización 'para todos los fines que estime necesarios'."
+    },
+    {
+      "id": "K04",
+      "tipos": [
+        "consentimiento"
+      ],
+      "tema": "Consentimiento",
+      "articulo": "Art. 12 incs. 4° y 5°",
+      "gravedad": "media",
+      "titulo": "Revocación del consentimiento",
+      "obligacion": "El titular puede revocar el consentimiento en cualquier momento, sin expresión de causa, por un medio similar al usado para darlo. Los medios deben ser expeditos, gratuitos y estar siempre disponibles.",
+      "que_buscar": "Información sobre cómo retirar el consentimiento y por qué canal gratuito.",
+      "requiere": "revoc|retir"
+    },
+    {
+      "id": "K05",
+      "tipos": [
+        "consentimiento"
+      ],
+      "tema": "Datos sensibles",
+      "articulo": "Art. 16 inc. 1°; Art. 16 ter",
+      "gravedad": "alta",
+      "titulo": "Consentimiento expreso para datos sensibles y biométricos",
+      "obligacion": "Los datos sensibles (salud, biométricos como la huella digital, entre otros) solo pueden tratarse con consentimiento expreso. Para datos biométricos debe informarse además el sistema usado, la finalidad específica, el período de uso y cómo ejercer los derechos.",
+      "que_buscar": "Autorización separada y expresa para datos de salud o huella digital, con la información específica del sistema biométrico."
+    },
+    {
+      "id": "K06",
+      "tipos": [
+        "consentimiento"
+      ],
+      "tema": "Proporcionalidad",
+      "articulo": "Art. 3° c); Art. 12 inc. 6°",
+      "gravedad": "media",
+      "titulo": "Solo datos necesarios para el servicio",
+      "obligacion": "Solo deben pedirse los datos necesarios para la finalidad. Se presume que el consentimiento no es libre cuando se recaban, para prestar un servicio, datos que no son necesarios para ese servicio.",
+      "que_buscar": "Campos que no son necesarios para prestar el servicio. Son falencia los datos de salud, físicos o biométricos (peso, enfermedades, huella) pedidos sin explicar por qué son necesarios ni ofrecer alternativa."
+    },
+    {
+      "id": "K07",
+      "tipos": [
+        "consentimiento"
+      ],
+      "tema": "Cesión de datos",
+      "articulo": "Art. 15",
+      "gravedad": "alta",
+      "titulo": "Cesión a terceros con consentimiento específico",
+      "obligacion": "Ceder datos a otras empresas requiere consentimiento del titular para esa cesión (u otra base legal), y la cesión debe individualizar a las partes y las finalidades.",
+      "que_buscar": "Si se comparten datos con 'empresas asociadas' u otros terceros, debe haber una autorización separada que los identifique."
+    },
+    {
+      "id": "K08",
+      "tipos": [
+        "consentimiento"
+      ],
+      "tema": "Niños, niñas y adolescentes",
+      "articulo": "Art. 16 quáter",
+      "gravedad": "media",
+      "titulo": "Datos de menores de edad",
+      "obligacion": "Los datos de menores de 14 años requieren consentimiento de padres o representantes legales; los datos sensibles de menores de 16 años también. Si el servicio no admite menores, no aplica.",
+      "que_buscar": "Si el formulario puede ser llenado por menores, un espacio para el consentimiento del padre, madre o representante."
+    },
+    {
+      "id": "L01",
+      "tipos": [
+        "laboral"
+      ],
+      "tema": "Datos biométricos",
+      "articulo": "Art. 16 ter; Art. 16 inc. 1°",
+      "gravedad": "alta",
+      "titulo": "Control biométrico con consentimiento expreso e información específica",
+      "obligacion": "Los datos biométricos (huella, rostro) son sensibles: requieren consentimiento expreso y que se informe el sistema biométrico usado, la finalidad específica, el período de uso y la forma de ejercer los derechos.",
+      "que_buscar": "Uso de huella u otro dato biométrico acompañado de la información específica exigida. Es falencia imponerlo como obligación sin esa información."
+    },
+    {
+      "id": "L02",
+      "tipos": [
+        "laboral"
+      ],
+      "tema": "Datos de salud",
+      "articulo": "Art. 16 bis incs. 2° y 3°; Art. 16 inc. 2° e)",
+      "gravedad": "alta",
+      "titulo": "Datos de salud de los trabajadores",
+      "obligacion": "Los datos de salud recogidos en el ámbito laboral solo pueden tratarse cuando lo exige la relación laboral conforme a la ley o para medicina laboral; se prohíbe su tratamiento y cesión fuera de esos casos, y el acceso debe restringirse.",
+      "que_buscar": "Exigencias de informar enfermedades o diagnósticos y quién accede a ellos. Es falencia pedir enfermedades en general o dar acceso a diagnósticos a jefaturas de turno."
+    },
+    {
+      "id": "L03",
+      "tipos": [
+        "laboral"
+      ],
+      "tema": "Geolocalización",
+      "articulo": "Art. 16 sexies",
+      "gravedad": "alta",
+      "titulo": "Geolocalización con base legal e información",
+      "obligacion": "Tratar datos de ubicación exige una base de licitud e informar el tipo de dato, la finalidad, la duración del tratamiento y si se cede a terceros. Debe ser proporcional a la finalidad.",
+      "que_buscar": "Uso de GPS limitado a la jornada y a una finalidad concreta, con información al trabajador. Es falencia un rastreo permanente, incluso fuera de la jornada."
+    },
+    {
+      "id": "L04",
+      "tipos": [
+        "laboral"
+      ],
+      "tema": "Proporcionalidad",
+      "articulo": "Art. 3° b) y c)",
+      "gravedad": "media",
+      "titulo": "Videovigilancia con finalidad específica y proporcional",
+      "obligacion": "Todo tratamiento debe tener una finalidad específica y explícita y limitarse a los datos necesarios. Las cámaras deben responder a un fin concreto e informado, y no cubrir más espacios de los necesarios.",
+      "que_buscar": "Finalidad de las cámaras, zonas cubiertas y aviso a los trabajadores. Es falencia instalar cámaras en todas las dependencias sin aviso."
+    },
+    {
+      "id": "L05",
+      "tipos": [
+        "laboral"
+      ],
+      "tema": "Confidencialidad",
+      "articulo": "Art. 14 bis inc. 3°; Art. 3° h)",
+      "gravedad": "alta",
+      "titulo": "Acceso restringido y deber de secreto",
+      "obligacion": "El empleador debe adoptar medidas para que sus dependientes guarden secreto sobre los datos personales, y el acceso debe limitarse a quienes lo necesiten.",
+      "que_buscar": "Reglas sobre quién accede a los datos de los trabajadores y obligación de confidencialidad."
+    },
+    {
+      "id": "L06",
+      "tipos": [
+        "laboral"
+      ],
+      "tema": "Conservación",
+      "articulo": "Art. 3° c)",
+      "gravedad": "media",
+      "titulo": "Plazo de conservación de datos de trabajadores",
+      "obligacion": "Los datos solo pueden conservarse el tiempo necesario para la finalidad; después deben suprimirse o anonimizarse, salvo autorización legal o consentimiento del titular.",
+      "que_buscar": "Plazo de conservación definido. Es contraria la conservación indefinida tras el término de la relación laboral."
+    },
+    {
+      "id": "L07",
+      "tipos": [
+        "laboral"
+      ],
+      "tema": "Proporcionalidad",
+      "articulo": "Art. 3° b) y c); Art. 3° g)",
+      "gravedad": "media",
+      "titulo": "Monitoreo de comunicaciones proporcional e informado",
+      "obligacion": "La revisión de herramientas de trabajo como el correo corporativo debe tener una finalidad específica, ser proporcional e informarse a los trabajadores de manera clara.",
+      "que_buscar": "Reglas claras sobre cuándo y para qué se revisa el correo. Es falencia permitir revisarlo 'cuando se estime conveniente'."
+    },
+    {
+      "id": "L08",
+      "tipos": [
+        "laboral"
+      ],
+      "tema": "Seguridad",
+      "articulo": "Art. 14 quinquies",
+      "gravedad": "media",
+      "titulo": "Seguridad de los datos de los trabajadores",
+      "obligacion": "El empleador debe aplicar medidas que aseguren la confidencialidad, integridad y disponibilidad de los datos que trata, y poder acreditarlas.",
+      "que_buscar": "Medidas de resguardo de carpetas personales, registros biométricos y grabaciones."
+    }
+  ]
+}
