@@ -4,6 +4,7 @@ import { Visor } from "./Visor";
 import { Refinador, type PropuestaUI } from "./Refinador";
 import { Informe } from "./Informe";
 import { descargarDocx, descargarTxt } from "./exportar";
+import { Burbujas, PortadaTipo, infoTipo } from "./Inicio";
 
 const ESTADO: Record<Estado, { label: string; orden: number }> = {
   no_cumple: { label: "No cumple", orden: 0 },
@@ -31,6 +32,8 @@ export default function App() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tipoSubida, setTipoSubida] = useState("politica_privacidad");
+  /** Navegación: inicio (burbujas) → portada de un tipo → documento. */
+  const [tipoSel, setTipoSel] = useState<string | null>(null);
   const [health, setHealth] = useState<Health | null>(null);
   const [proveedor, setProveedorState] = useState<Proveedor>(() => (localStorage.getItem("proveedor") as Proveedor) || "ollama");
   const setProveedor = (p: Proveedor) => { setProveedorState(p); localStorage.setItem("proveedor", p); };
@@ -70,13 +73,27 @@ export default function App() {
     setRefProg(null);
     const d = await api.obtener(id);
     setDoc(d);
+    setTipoSel(d.tipo);
     setResultados(d.auditoria?.resultados ?? []);
   }
 
-  async function subir(f: File) {
+  /** Cierra el documento y vuelve a la portada de su tipo (o al inicio si tipo es null). */
+  function cerrarDoc(tipo: string | null) {
+    abortRef.current?.abort();
+    setProgreso(null);
+    setRefino(null);
+    setRefProg(null);
+    setEditando(false);
+    setDoc(null);
+    setResultados([]);
+    setTipoSel(tipo);
+    refrescar();
+  }
+
+  async function subir(f: File, tipo: string = tipoSubida) {
     setError(null);
     try {
-      const d = await api.subir(f, tipoSubida);
+      const d = await api.subir(f, tipo);
       await refrescar();
       abrir(d.id);
     } catch (e: any) {
@@ -240,7 +257,8 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand">
+        <div className="brand" role="button" tabIndex={0} title="Volver al inicio"
+          onClick={() => !ocupado && cerrarDoc(null)} onKeyDown={(e) => e.key === "Enter" && !ocupado && cerrarDoc(null)}>
           <div className="logo" aria-hidden>§</div>
           <div>
             <h1>Auditor de Datos Personales</h1>
@@ -270,31 +288,49 @@ export default function App() {
       {proveedor === "ollama" && health?.ollama.activo && !health.ollama.modeloListo && <div className="banner">Falta el modelo {health.ollama.modelo}. Ejecuta: <code>npm run modelo</code></div>}
       {error && <div className="banner err">{error}<button className="cerrar" onClick={() => setError(null)}>×</button></div>}
 
+      {!doc ? (
+        <div className="home">
+          {tipoSel ? (
+            <PortadaTipo
+              tipo={tipoSel}
+              label={tipos[tipoSel] ?? tipoSel}
+              docs={docs.filter((d) => d.tipo === tipoSel)}
+              reqs={Object.values(reqs).filter((r) => r.tipos.includes(tipoSel))}
+              onVolver={() => setTipoSel(null)}
+              onAbrir={abrir}
+              onSubir={(f) => subir(f, tipoSel)}
+              onEliminar={eliminar}
+              onEjemplos={() => api.ejemplos().then(refrescar)}
+            />
+          ) : (
+            <Burbujas tipos={tipos} docs={docs} onElegir={setTipoSel} onEjemplos={() => api.ejemplos().then(refrescar)} />
+          )}
+        </div>
+      ) : (
       <main>
         {/* ---------- Gestor de documentos ---------- */}
         <nav className="sidebar">
+          <button className="volver" disabled={ocupado} onClick={() => cerrarDoc(doc.tipo)}>
+            ← {infoTipo(doc.tipo).icono} {infoTipo(doc.tipo).corto}
+          </button>
           <div
             className={"dropzone" + (arrastrando ? " drag" : "")}
             onDragOver={(e) => { e.preventDefault(); setArrastrando(true); }}
             onDragLeave={() => setArrastrando(false)}
-            onDrop={(e) => { e.preventDefault(); setArrastrando(false); const f = e.dataTransfer.files?.[0]; if (f) subir(f); }}
+            onDrop={(e) => { e.preventDefault(); setArrastrando(false); const f = e.dataTransfer.files?.[0]; if (f) subir(f, doc.tipo); }}
           >
             <div className="dz-icon">⬆</div>
             <div className="dz-txt">Arrastra un archivo o <button className="link" onClick={() => fileRef.current?.click()}>búscalo</button></div>
             <div className="dz-sub">TXT, MD o DOCX</div>
-            <select value={tipoSubida} onChange={(e) => setTipoSubida(e.target.value)} aria-label="Tipo de documento">
-              {Object.entries(tipos).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-            <input ref={fileRef} type="file" accept=".txt,.md,.docx" hidden onChange={(e) => e.target.files?.[0] && subir(e.target.files[0])} />
+            <div className="dz-sub">Se agregará como: {tipos[doc.tipo]}</div>
+            <input ref={fileRef} type="file" accept=".txt,.md,.docx" hidden onChange={(e) => e.target.files?.[0] && subir(e.target.files[0], doc.tipo)} />
           </div>
 
           <div className="side-head">
-            <h3>Documentos <span>{docs.length}</span></h3>
-            <button className="link" onClick={() => api.ejemplos().then(refrescar)}>+ Ejemplos</button>
+            <h3>{infoTipo(doc.tipo).corto} <span>{docs.filter((d) => d.tipo === doc.tipo).length}</span></h3>
           </div>
-          {docs.length === 0 && <div className="empty">Aún no hay documentos.</div>}
           <ul className="docs">
-            {docs.map((d) => (
+            {docs.filter((d) => d.tipo === doc.tipo).map((d) => (
               <li key={d.id} className={doc?.id === d.id ? "sel" : ""} onClick={() => abrir(d.id)}>
                 <div className="doc-ico" aria-hidden>{d.formato === "docx" ? "W" : "≡"}</div>
                 <div className="doc-info">
@@ -499,6 +535,7 @@ export default function App() {
           <div className="disclaimer">Herramienta de apoyo: no reemplaza la revisión de un abogado.</div>
         </aside>
       </main>
+      )}
       {doc?.auditoria && <Informe doc={doc} tipo={tipos[doc.tipo] ?? doc.tipo} reqs={reqs} />}
     </div>
   );

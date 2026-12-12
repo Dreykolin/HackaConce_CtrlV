@@ -1,0 +1,173 @@
+import { useRef, useState } from "react";
+import type { DocMeta, Requisito } from "./api";
+
+/** Identidad visual de cada tipo de documento (burbuja, ícono y descripción). */
+export const TIPO_INFO: Record<string, { icono: string; c1: string; c2: string; corto: string; desc: string }> = {
+  politica_privacidad: { icono: "🛡️", c1: "#3b82f6", c2: "#1e3a8a", corto: "Privacidad", desc: "Lo que tu empresa publica sobre cómo trata los datos de sus clientes." },
+  contrato_proveedor: { icono: "🤝", c1: "#14b8a6", c2: "#0f5e63", corto: "Proveedores", desc: "Contratos con quienes tratan datos por cuenta tuya: nube, despacho, software." },
+  consentimiento: { icono: "✍️", c1: "#a855f7", c2: "#5b21b6", corto: "Consentimiento", desc: "Formularios y fichas donde las personas autorizan el uso de sus datos." },
+  laboral: { icono: "🏢", c1: "#f59e0b", c2: "#9a3412", corto: "Laboral", desc: "Contratos de trabajo y reglamento interno: datos de tus trabajadores." },
+};
+const INFO_DEFECTO = { icono: "📄", c1: "#64748b", c2: "#334155", corto: "Documento", desc: "" };
+export const infoTipo = (t: string) => TIPO_INFO[t] ?? INFO_DEFECTO;
+
+const colorPuntaje = (p: number | null) => (p === null ? "#94a3b8" : p >= 80 ? "#16a34a" : p >= 50 ? "#d97706" : "#dc2626");
+
+function promedio(docs: DocMeta[]) {
+  const ps = docs.filter((d) => d.auditado && d.puntaje !== null).map((d) => d.puntaje!);
+  return ps.length ? Math.round(ps.reduce((a, b) => a + b, 0) / ps.length) : null;
+}
+
+/** Anillo de cumplimiento alrededor de una burbuja. */
+function Aro({ valor, tam }: { valor: number | null; tam: number }) {
+  const r = tam / 2 - 5, c = 2 * Math.PI * r;
+  return (
+    <svg className="aro" width={tam} height={tam} viewBox={`0 0 ${tam} ${tam}`} aria-hidden>
+      <circle cx={tam / 2} cy={tam / 2} r={r} className="aro-bg" />
+      {valor !== null && (
+        <circle cx={tam / 2} cy={tam / 2} r={r} className="aro-fg" stroke={colorPuntaje(valor)}
+          strokeDasharray={`${(valor / 100) * c} ${c}`} transform={`rotate(-90 ${tam / 2} ${tam / 2})`} />
+      )}
+    </svg>
+  );
+}
+
+/** Pantalla de inicio: una burbuja por tipo de documento. */
+export function Burbujas(props: {
+  tipos: Record<string, string>;
+  docs: DocMeta[];
+  onElegir: (tipo: string) => void;
+  onEjemplos: () => void;
+}) {
+  const { tipos, docs } = props;
+  return (
+    <div className="inicio">
+      <div className="inicio-intro">
+        <h2>¿Qué documento quieres revisar?</h2>
+        <p>Elige un tipo. Te mostramos qué exige la ley y auditamos tus documentos frente a ella.</p>
+      </div>
+      <div className="burbujas">
+        {Object.entries(tipos).map(([k, label], i) => {
+          const info = infoTipo(k);
+          const deTipo = docs.filter((d) => d.tipo === k);
+          const prom = promedio(deTipo);
+          return (
+            <button key={k} className="burbuja-item" style={{ animationDelay: `${i * -1.3}s` }} onClick={() => props.onElegir(k)}
+              aria-label={`${label}: ${deTipo.length} documento${deTipo.length === 1 ? "" : "s"}${prom !== null ? `, cumplimiento promedio ${prom}%` : ""}`}>
+              <div className="burbuja-wrap">
+                <Aro valor={prom} tam={200} />
+                <div className="burbuja" style={{ ["--c1" as string]: info.c1, ["--c2" as string]: info.c2 }}>
+                  <span className="b-icono">{info.icono}</span>
+                </div>
+                {deTipo.length > 0 && <span className="b-cuenta">{deTipo.length}</span>}
+              </div>
+              <span className="b-label">{info.corto}</span>
+              <span className="b-sub">{prom !== null ? <><b style={{ color: colorPuntaje(prom) }}>{prom}%</b> promedio</> : deTipo.length ? "sin auditar" : "sin documentos"}</span>
+            </button>
+          );
+        })}
+      </div>
+      {docs.length === 0 && (
+        <button className="b-ejemplos" onClick={props.onEjemplos}>✦ Cargar documentos de ejemplo para probar</button>
+      )}
+    </div>
+  );
+}
+
+/** Portada de un tipo: qué revisa la ley, subir documentos y la lista de documentos de ese tipo. */
+export function PortadaTipo(props: {
+  tipo: string;
+  label: string;
+  docs: DocMeta[];
+  reqs: Requisito[];
+  onVolver: () => void;
+  onAbrir: (id: string) => void;
+  onSubir: (f: File) => void;
+  onEliminar: (d: DocMeta) => void;
+  onEjemplos: () => void;
+}) {
+  const info = infoTipo(props.tipo);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [drag, setDrag] = useState(false);
+  const prom = promedio(props.docs);
+  const temas = [...new Set(props.reqs.map((r) => r.tema))];
+
+  return (
+    <div className="portada" style={{ ["--c1" as string]: info.c1, ["--c2" as string]: info.c2 }}>
+      <button className="volver" onClick={props.onVolver}>← Todos los tipos</button>
+
+      <section className="portada-hero">
+        <div className="burbuja-wrap chica">
+          <Aro valor={prom} tam={124} />
+          <div className="burbuja"><span className="b-icono">{info.icono}</span></div>
+        </div>
+        <div className="ph-txt">
+          <h2>{props.label}</h2>
+          <p>{info.desc}</p>
+          <div className="ph-stats">
+            <span><b>{props.docs.length}</b> documento{props.docs.length === 1 ? "" : "s"}</span>
+            <span><b>{props.reqs.length}</b> requisitos de la ley</span>
+            {prom !== null && <span><b style={{ color: colorPuntaje(prom) }}>{prom}%</b> cumplimiento promedio</span>}
+          </div>
+        </div>
+      </section>
+
+      <div className="portada-cuerpo">
+        <section>
+          <h3>Tus documentos</h3>
+          <div className="tiles">
+            <div
+              className={"tile tile-subir" + (drag ? " drag" : "")}
+              role="button"
+              tabIndex={0}
+              onClick={() => fileRef.current?.click()}
+              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && fileRef.current?.click()}
+              onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+              onDragLeave={() => setDrag(false)}
+              onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files?.[0]; if (f) props.onSubir(f); }}
+            >
+              <span className="ts-mas">+</span>
+              <b>Subir documento</b>
+              <small>Arrástralo aquí o haz clic · TXT, MD, DOCX</small>
+              <input ref={fileRef} type="file" accept=".txt,.md,.docx" hidden onChange={(e) => e.target.files?.[0] && props.onSubir(e.target.files[0])} />
+            </div>
+            {props.docs.map((d) => (
+              <div key={d.id} className="tile" role="button" tabIndex={0} onClick={() => props.onAbrir(d.id)}
+                onKeyDown={(e) => e.key === "Enter" && props.onAbrir(d.id)}>
+                <div className="tile-top">
+                  <span className="tile-fmt">{d.formato.toUpperCase()}</span>
+                  <button className="x" title="Eliminar" onClick={(e) => { e.stopPropagation(); props.onEliminar(d); }}>×</button>
+                </div>
+                <b className="tile-nombre">{d.nombre}</b>
+                <div className="tile-pie">
+                  <small>{d.palabras} palabras</small>
+                  {d.auditado ? (
+                    <span className="pill" style={{ background: colorPuntaje(d.puntaje) }}>{d.puntaje ?? "—"}%</span>
+                  ) : (
+                    <span className="pill gris">sin auditar</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+          {props.docs.length === 0 && (
+            <p className="portada-vacia">Aún no tienes documentos de este tipo. <button className="link" onClick={props.onEjemplos}>Cargar ejemplos</button></p>
+          )}
+        </section>
+
+        <aside className="portada-ley">
+          <h3>Qué revisamos</h3>
+          <div className="temas">{temas.map((t) => <span key={t}>{t}</span>)}</div>
+          <ul>
+            {props.reqs.map((r) => (
+              <li key={r.id}>
+                <span className={`g-dot g-${r.gravedad}`} title={`gravedad ${r.gravedad}`} />
+                <div><b>{r.titulo}</b><small>{r.articulo}</small></div>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      </div>
+    </div>
+  );
+}
