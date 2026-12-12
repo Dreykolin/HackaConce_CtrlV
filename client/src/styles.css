@@ -783,3 +783,57 @@ li.abierto .qr-chev{transform:rotate(90deg)}
 .linea .item-cuerpo{padding-top:0}
 .linea .item-t{font-size:13px;line-height:1.35}
 .linea .item.cerrado .item-t{font-weight:500}
+
+/* ============================================================
+   Columnas minimizables (izquierda: documentos · derecha: resultados)
+   ============================================================ */
+main{transition:grid-template-columns .28s cubic-bezier(.2,.8,.3,1)}
+main.izq-min{grid-template-columns:60px minmax(0,1fr) 360px}
+main.der-min{grid-template-columns:250px minmax(0,1fr) 64px}
+main.izq-min.der-min{grid-template-columns:60px minmax(0,1fr) 64px}
+@media (max-width: 1200px){
+  main.izq-min{grid-template-columns:60px minmax(0,1fr) 340px}
+  main.der-min{grid-template-columns:240px minmax(0,1fr) 64px}
+}
+.colapsar{width:30px;height:30px;padding:0;border-radius:9px;border:1px solid transparent;background:none;color:var(--mut);flex-shrink:0}
+.colapsar:hover{background:var(--surface-2);color:var(--ink);border-color:var(--line)}
+.side-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+
+/* Izquierda minimizada: riel con volver, agregar y mini anillos */
+.sidebar.min{padding:12px 6px;align-items:center;overflow-x:hidden}
+.sidebar.min .side-top{flex-direction:column-reverse;gap:8px}
+.sidebar.min .volver{padding:6px;width:40px;height:34px}
+.sidebar.min .volver-txt,.sidebar.min .side-head,.sidebar.min .doc-info,.sidebar.min .doc-ico,.sidebar.min .x,.sidebar.min .soltar{display:none}
+.sidebar.min .agregar{margin:0}
+.sidebar.min .docs{align-items:center}
+.sidebar.min .docs li{padding:4px;justify-content:center;width:44px}
+.sidebar.min .pill.gris{font-size:9px;padding:2px 4px}
+
+/* Derecha minimizada: riel con el puntaje y los conteos en vertical */
+.panel{position:relative}
+.colapsar-der{position:absolute;top:10px;left:10px;z-index:2}
+.panel.min{padding:50px 6px 12px;align-items:center;cursor:pointer;overflow-x:hidden;gap:12px}
+.panel.min:hover{background:var(--surface-2)}
+.panel.min .colapsar-der{left:50%;transform:translateX(-50%)}
+.panel.min>*:not(.resumen):not(.colapsar-der){display:none}
+.panel.min .resumen{padding:0;gap:12px;cursor:pointer}
+.panel.min .resumen .anillo{width:50px;height:50px}
+.panel.min .resumen .anillo-bg,.panel.min .resumen .anillo-fg{stroke-width:9}
+.panel.min .resumen .anillo text{font-size:15px}
+.panel.min .resumen-t,.panel.min .resumen-meta,.panel.min .resumen-prog small{display:none}
+.panel.min .leyenda-estados{flex-direction:column;align-items:center;gap:10px}
+.panel.min .leyenda-estados span{flex-direction:column;gap:2px;font-size:0}
+.panel.min .leyenda-estados b{font-size:13px}
+.panel.min .leyenda-estados i{width:20px;height:20px;font-size:10px}
+
+/* En pantallas angostas (columnas apiladas) no se minimiza */
+@media (max-width: 1000px){
+  main.izq-min,main.der-min,main.izq-min.der-min{grid-template-columns:220px minmax(0,1fr)}
+  .colapsar{display:none}
+  .sidebar.min .volver-txt,.sidebar.min .side-head,.sidebar.min .doc-info,.sidebar.min .doc-ico{display:revert}
+  .panel.min>*{display:revert}
+}
+/* Con columnas minimizadas, la hoja aprovecha el espacio (sin líneas demasiado largas) */
+main.izq-min .page,main.der-min .page{width:min(860px,100%)}
+main.izq-min.der-min .page{width:min(920px,100%)}
+.page{transition:width .28s cubic-bezier(.2,.8,.3,1)}

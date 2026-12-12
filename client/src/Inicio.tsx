@@ -17,6 +17,8 @@ const TRAZOS: Record<string, JSX.Element> = {
   descarga: <><path d="M12 4v11" /><path d="M7 10l5 5 5-5" /><path d="M5 20h14" /></>,
   inicio: <><path d="M4 11l8-7 8 7" /><path d="M6 9.5V20h12V9.5" /></>,
   play: <><path d="M8 5l11 7-11 7z" /></>,
+  "panel-izq": <><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M9 4v16" /></>,
+  "panel-der": <><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M15 4v16" /></>,
   candado: <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
   nube: <><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 9.2 4.5 4.5 0 0 0 7 18z" /></>,
 };

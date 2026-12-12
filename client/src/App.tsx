@@ -255,6 +255,22 @@ export default function App() {
 
   const [arrastrando, setArrastrando] = useState(false);
   const [verCumplen, setVerCumplen] = useState(false);
+  /** Columnas minimizadas (se recuerdan entre visitas). */
+  const [izqMin, setIzqMin] = useState(() => localStorage.getItem("izqMin") === "1");
+  const [derMin, setDerMin] = useState(() => localStorage.getItem("derMin") === "1");
+  useEffect(() => { localStorage.setItem("izqMin", izqMin ? "1" : "0"); }, [izqMin]);
+  useEffect(() => { localStorage.setItem("derMin", derMin ? "1" : "0"); }, [derMin]);
+  // Atajos: [ y ] alternan cada columna (fuera de campos de texto)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t?.tagName === "TEXTAREA" || t?.tagName === "INPUT" || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "[") setIzqMin((v) => !v);
+      if (e.key === "]") setDerMin((v) => !v);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   /** Requisito abierto en la vista de detalle (centrada). */
   const [detalle, setDetalle] = useState<string | null>(null);
   const total = resultados.length;
@@ -363,17 +379,22 @@ export default function App() {
           )}
         </div>
       ) : (
-      <main>
+      <main className={(izqMin ? "izq-min " : "") + (derMin ? "der-min" : "")}>
         {/* ---------- Gestor de documentos ---------- */}
         <nav
-          className={"sidebar" + (arrastrando ? " drag" : "")}
+          className={"sidebar" + (arrastrando ? " drag" : "") + (izqMin ? " min" : "")}
           onDragOver={(e) => { e.preventDefault(); setArrastrando(true); }}
           onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setArrastrando(false); }}
           onDrop={(e) => { e.preventDefault(); setArrastrando(false); const f = e.dataTransfer.files?.[0]; if (f) subir(f, doc.tipo); }}
         >
-          <button className="volver" disabled={ocupado} onClick={() => cerrarDoc(doc.tipo)}>
-            ← <span className="volver-ico" style={{ color: infoTipo(doc.tipo).c1 }}><Icono nombre={infoTipo(doc.tipo).icono} tam={16} /></span> {infoTipo(doc.tipo).corto}
-          </button>
+          <div className="side-top">
+            <button className="volver" disabled={ocupado} onClick={() => cerrarDoc(doc.tipo)} title={`Volver a ${infoTipo(doc.tipo).corto}`}>
+              ← <span className="volver-ico" style={{ color: infoTipo(doc.tipo).c1 }}><Icono nombre={infoTipo(doc.tipo).icono} tam={16} /></span> <span className="volver-txt">{infoTipo(doc.tipo).corto}</span>
+            </button>
+            <button className="colapsar" onClick={() => setIzqMin((v) => !v)} title={izqMin ? "Expandir documentos ( [ )" : "Minimizar documentos ( [ )"} aria-label={izqMin ? "Expandir panel de documentos" : "Minimizar panel de documentos"} aria-expanded={!izqMin}>
+              <Icono nombre="panel-izq" tam={16} />
+            </button>
+          </div>
           <div className="side-head">
             <h3>{infoTipo(doc.tipo).corto} <span>{docs.filter((d) => d.tipo === doc.tipo).length}</span></h3>
           </div>
@@ -386,7 +407,7 @@ export default function App() {
           {arrastrando && <div className="soltar">Suelta el archivo para agregarlo</div>}
           <ul className="docs">
             {docs.filter((d) => d.tipo === doc.tipo).map((d) => (
-              <li key={d.id} className={doc?.id === d.id ? "sel" : ""} onClick={() => abrir(d.id)}>
+              <li key={d.id} className={doc?.id === d.id ? "sel" : ""} onClick={() => abrir(d.id)} title={izqMin ? d.nombre : undefined}>
                 <div className="doc-ico" aria-hidden>{d.formato === "docx" ? "W" : "≡"}</div>
                 <div className="doc-info">
                   <div className="dn" title={d.nombre}>{nombreCorto(d.nombre)}</div>
@@ -499,7 +520,14 @@ export default function App() {
         </section>
 
         {/* ---------- Resultados ---------- */}
-        <aside className="panel">
+        <aside className={"panel" + (derMin ? " min" : "")} onClick={derMin ? () => setDerMin(false) : undefined}
+          title={derMin ? "Expandir resultados ( ] )" : undefined}>
+          {doc && (
+            <button className="colapsar colapsar-der" onClick={(e) => { e.stopPropagation(); setDerMin((v) => !v); }}
+              title={derMin ? "Expandir resultados ( ] )" : "Minimizar resultados ( ] )"} aria-label={derMin ? "Expandir panel de resultados" : "Minimizar panel de resultados"} aria-expanded={!derMin}>
+              <Icono nombre="panel-der" tam={16} />
+            </button>
+          )}
           {doc ? (
             <>
               {/* Puntaje: anillo grande, barra segmentada y leyenda */}
