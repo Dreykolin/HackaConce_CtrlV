@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { DocMeta, Requisito } from "./api";
+import { colorPuntaje, colorPuntajeTexto } from "./colores";
 
 /** Quita el prefijo del tipo ("Política de privacidad — Tienda X" → "Tienda X"). */
 const nombreCorto = (n: string) => { const i = n.indexOf(" — "); return i > 0 && i < 60 ? n.slice(i + 3) : n; };
@@ -33,15 +34,14 @@ export function Icono({ nombre, tam = 24 }: { nombre: string; tam?: number }) {
 
 /** Identidad visual de cada tipo de documento (color, ícono y descripción). */
 export const TIPO_INFO: Record<string, { icono: string; c1: string; c2: string; corto: string; desc: string }> = {
-  politica_privacidad: { icono: "escudo", c1: "#2563eb", c2: "#1e40af", corto: "Privacidad", desc: "Lo que tu empresa publica sobre cómo trata los datos de sus clientes." },
-  contrato_proveedor: { icono: "enlace", c1: "#0d9488", c2: "#115e59", corto: "Proveedores", desc: "Contratos con quienes tratan datos por cuenta tuya: nube, despacho, software." },
-  consentimiento: { icono: "casilla", c1: "#7c3aed", c2: "#5b21b6", corto: "Consentimiento", desc: "Formularios y fichas donde las personas autorizan el uso de sus datos." },
-  laboral: { icono: "maletin", c1: "#ea580c", c2: "#9a3412", corto: "Laboral", desc: "Contratos de trabajo y reglamento interno: datos de tus trabajadores." },
+  politica_privacidad: { icono: "escudo", c1: "#5b6cf0", c2: "#3d48c4", corto: "Privacidad", desc: "Lo que tu empresa publica sobre cómo trata los datos de sus clientes." },
+  contrato_proveedor: { icono: "enlace", c1: "#22a58a", c2: "#127a64", corto: "Proveedores", desc: "Contratos con quienes tratan datos por cuenta tuya: nube, despacho, software." },
+  consentimiento: { icono: "casilla", c1: "#e0677f", c2: "#b8405c", corto: "Consentimiento", desc: "Formularios y fichas donde las personas autorizan el uso de sus datos." },
+  laboral: { icono: "maletin", c1: "#f0a23b", c2: "#a8650d", corto: "Laboral", desc: "Contratos de trabajo y reglamento interno: datos de tus trabajadores." },
 };
-const INFO_DEFECTO = { icono: "documento", c1: "#64748b", c2: "#334155", corto: "Documento", desc: "" };
+const INFO_DEFECTO = { icono: "documento", c1: "#8a8db0", c2: "#4b4e78", corto: "Documento", desc: "" };
 export const infoTipo = (t: string) => TIPO_INFO[t] ?? INFO_DEFECTO;
 
-const colorPuntaje = (p: number | null) => (p === null ? "#94a3b8" : p >= 80 ? "#16a34a" : p >= 50 ? "#d97706" : "#dc2626");
 
 function promedio(docs: DocMeta[]) {
   const ps = docs.filter((d) => d.auditado && d.puntaje !== null).map((d) => d.puntaje!);
@@ -101,7 +101,7 @@ export function Burbujas(props: {
                 {deTipo.length > 0 && <span className="b-cuenta">{deTipo.length}</span>}
               </div>
               <span className="b-label">{info.corto}</span>
-              <span className="b-sub">{prom !== null ? <><b style={{ color: colorPuntaje(prom) }}>{prom}%</b> promedio</> : deTipo.length ? "sin auditar" : "sin documentos"}</span>
+              <span className="b-sub">{prom !== null ? <><b style={{ color: colorPuntajeTexto(prom) }}>{prom}%</b> promedio</> : deTipo.length ? "sin auditar" : "sin documentos"}</span>
             </button>
           );
         })}
@@ -164,7 +164,7 @@ export function PortadaTipo(props: {
           <div className="ph-stats">
             <span><b>{props.docs.length}</b> documento{props.docs.length === 1 ? "" : "s"}</span>
             <span><b>{props.reqs.length}</b> requisitos de la ley</span>
-            {prom !== null && <span><b style={{ color: colorPuntaje(prom) }}>{prom}%</b> cumplimiento promedio</span>}
+            {prom !== null && <span><b style={{ color: colorPuntajeTexto(prom) }}>{prom}%</b> cumplimiento promedio</span>}
           </div>
         </div>
       </section>
@@ -199,7 +199,7 @@ export function PortadaTipo(props: {
                 <div className="tile-pie">
                   <small>{d.palabras} palabras</small>
                   {d.auditado ? (
-                    <span className="pill" style={{ background: colorPuntaje(d.puntaje) }}>{d.puntaje ?? "—"}%</span>
+                    <span className="pill" style={{ background: colorPuntajeTexto(d.puntaje) }}>{d.puntaje ?? "—"}%</span>
                   ) : (
                     <span className="pill gris">sin auditar</span>
                   )}
@@ -357,7 +357,7 @@ function Metricas({ docs }: { docs: DocMeta[] }) {
       <div>
         <dt>Cumplimiento</dt>
         <dd>
-          <b style={{ color: colorPuntaje(prom) }}>{prom === null ? "—" : `${prom}%`}</b>
+          <b style={{ color: colorPuntajeTexto(prom) }}>{prom === null ? "—" : `${prom}%`}</b>
           {prom !== null && <span className="met-barra" aria-hidden><i style={{ width: `${prom}%`, background: colorPuntaje(prom) }} /></span>}
         </dd>
       </div>

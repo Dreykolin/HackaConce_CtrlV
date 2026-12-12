@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type DocMeta, type Documento, type Estado, type Health, type Proveedor, type Requisito, type Resultado } from "./api";
 import { Visor } from "./Visor";
+import { colorPuntaje, colorPuntajeTexto } from "./colores";
 import { Refinador, type PropuestaUI } from "./Refinador";
 import { Informe } from "./Informe";
 import { Detalle } from "./Detalle";
@@ -16,10 +17,7 @@ const ESTADO: Record<Estado, { label: string; orden: number; glifo: string }> = 
 };
 const GRAV = { alta: 0, media: 1, baja: 2 } as const;
 
-function colorPuntaje(p: number | null) {
-  if (p === null) return "#8a8a85";
-  return p >= 80 ? "#2f8f5b" : p >= 50 ? "#d98e04" : "#c93a3a";
-}
+
 
 export default function App() {
   const [tipos, setTipos] = useState<Record<string, string>>({});
@@ -306,7 +304,7 @@ export default function App() {
   const tipoActual = doc?.tipo ?? tipoSel;
   const tema = tipoActual
     ? ({ "--c1": infoTipo(tipoActual).c1, "--c2": infoTipo(tipoActual).c2 } as React.CSSProperties)
-    : ({ "--c1": "#1e3a8a", "--c2": "#1e3a8a" } as React.CSSProperties);
+    : ({ "--c1": "#5b6cf0", "--c2": "#3d3f8f" } as React.CSSProperties);
 
   return (
     <div className="app" style={tema}>
@@ -635,7 +633,7 @@ function Anillo({ valor }: { valor: number | null }) {
         <circle cx="38" cy="38" r={r} className="anillo-fg" stroke={colorPuntaje(valor)}
           strokeDasharray={`${(pct / 100) * c} ${c}`} transform="rotate(-90 38 38)" />
       )}
-      <text x="38" y="43" textAnchor="middle" fill={colorPuntaje(valor)}>{mostrado === null ? "—" : `${mostrado}%`}</text>
+      <text x="38" y="43" textAnchor="middle" fill={colorPuntajeTexto(valor)}>{mostrado === null ? "—" : `${mostrado}%`}</text>
     </svg>
   );
 }
@@ -730,7 +728,7 @@ function MiniAro({ valor }: { valor: number | null }) {
         <circle cx="16" cy="16" r={r} className="ma-fg" stroke={colorPuntaje(valor)}
           strokeDasharray={`${(valor / 100) * c} ${c}`} transform="rotate(-90 16 16)" />
       )}
-      <text x="16" y="19.5" textAnchor="middle" fill={colorPuntaje(valor)}>{valor ?? "—"}</text>
+      <text x="16" y="19.5" textAnchor="middle" fill={colorPuntajeTexto(valor)}>{valor ?? "—"}</text>
     </svg>
   );
 }
@@ -748,9 +746,9 @@ function Evolucion({ historial }: { historial: number[] }) {
       <div className="ev-txt">
         <span className="ev-t">Evolución</span>
         <span className="ev-valores">
-          <b style={{ color: colorPuntaje(historial[0]) }}>{historial[0]}%</b>
+          <b style={{ color: colorPuntajeTexto(historial[0]) }}>{historial[0]}%</b>
           <em>→</em>
-          <b style={{ color: colorPuntaje(historial[n - 1]) }}>{historial[n - 1]}%</b>
+          <b style={{ color: colorPuntajeTexto(historial[n - 1]) }}>{historial[n - 1]}%</b>
         </span>
       </div>
       <svg className="ev-graf" viewBox={`0 0 ${w} ${h}`} aria-hidden>
