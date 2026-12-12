@@ -474,9 +474,9 @@ export default function App() {
                 <Pasos doc={doc} refinando={!!refino} />
                 {resultados.length > 0 && !refino && !editando && (
                   <div className="leyenda" title="Pasa el mouse o haz clic en una marca para ver la falencia">
-                    <span><i className="l-no" />No cumple</span>
-                    <span><i className="l-par" />Parcial</span>
-                    <span><i className="l-ok" />Cumple</span>
+                    <span className="lm lm-no">No cumple</span>
+                    <span className="lm lm-par">Parcial</span>
+                    <span className="lm lm-ok">Cumple</span>
                   </div>
                 )}
               </div>
@@ -648,10 +648,11 @@ function Pasos({ doc, refinando }: { doc: Documento; refinando: boolean }) {
     { t: "Re-auditar", hecho: refinado && !doc.auditoria?.desactualizada, actual: !!doc.auditoria?.desactualizada },
   ];
   return (
-    <ol className="pasos">
-      {pasos.map((p, i) => (
-        <li key={p.t} className={(p.hecho ? "hecho" : "") + (p.actual && !p.hecho ? " actual" : "")}>
-          <span>{p.hecho ? "✓" : i + 1}</span>{p.t}
+    <ol className="progreso" aria-label="Avance">
+      {pasos.map((p) => (
+        <li key={p.t} className={(p.hecho ? "hecho" : "") + (p.actual && !p.hecho ? " actual" : "")} aria-current={p.actual && !p.hecho ? "step" : undefined}>
+          <span className="pg-punto" aria-hidden>{p.hecho ? "✓" : ""}</span>
+          <span className="pg-txt">{p.t}</span>
         </li>
       ))}
     </ol>
