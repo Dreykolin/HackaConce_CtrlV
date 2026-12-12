@@ -3,6 +3,7 @@ import { api, type DocMeta, type Documento, type Estado, type Health, type Prove
 import { Visor } from "./Visor";
 import { Refinador, type PropuestaUI } from "./Refinador";
 import { Informe } from "./Informe";
+import { Detalle } from "./Detalle";
 import { descargarDocx, descargarTxt } from "./exportar";
 import { Burbujas, Icono, PortadaTipo, infoTipo } from "./Inicio";
 
@@ -71,6 +72,7 @@ export default function App() {
     setRecien(null);
     setRefino(null);
     setRefProg(null);
+    setDetalle(null);
     const d = await api.obtener(id);
     setDoc(d);
     setTipoSel(d.tipo);
@@ -84,6 +86,7 @@ export default function App() {
     setRefino(null);
     setRefProg(null);
     setEditando(false);
+    setDetalle(null);
     setDoc(null);
     setResultados([]);
     setTipoSel(tipo);
@@ -251,6 +254,8 @@ export default function App() {
   const puntaje = doc?.auditoria && !progreso ? doc.auditoria.puntaje : null;
 
   const [arrastrando, setArrastrando] = useState(false);
+  /** Requisito abierto en la vista de detalle (centrada). */
+  const [detalle, setDetalle] = useState<string | null>(null);
   const total = resultados.length;
   const problemas = (conteo.no_cumple ?? 0) + (conteo.parcial ?? 0);
 
@@ -521,6 +526,9 @@ export default function App() {
                   const nivel = q ? { alta: 3, media: 2, baja: 1 }[q.gravedad] : 0;
                   return (
                     <li key={r.requisito_id} id={`c-${r.requisito_id}`}
+                      role="button" tabIndex={0} aria-label={`Ver detalle: ${q?.titulo ?? r.requisito_id}`}
+                      onClick={() => setDetalle(r.requisito_id)}
+                      onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) setDetalle(r.requisito_id); }}
                       className={`item aparecer e-${r.estado}` + (activo === r.requisito_id ? " activo" : "") + (abierto ? "" : " cerrado")}
                       style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}
                       onMouseEnter={() => setActivo(r.requisito_id)} onMouseLeave={() => setActivo(null)}>
@@ -541,7 +549,7 @@ export default function App() {
                             <p className="item-exp">{r.explicacion}</p>
                             {r.evidencias.length > 0 ? (
                               r.evidencias.slice(0, 2).map((ev, j) => (
-                                <button key={j} className={`cita c-${r.estado}`} onClick={() => irA(r.requisito_id)} title="Ver en el documento">
+                                <button key={j} className={`cita c-${r.estado}`} onClick={(e) => { e.stopPropagation(); irA(r.requisito_id); }} title="Ver en el documento">
                                   <span>{ev}</span>
                                 </button>
                               ))
@@ -554,11 +562,11 @@ export default function App() {
                                 <p>{r.sugerencia}</p>
                                 <div className="prop-btns">
                                   {falla && (
-                                    <button className="primary" disabled={ocupado || editando || !!refino} onClick={() => aplicar(r)}>
+                                    <button className="primary" disabled={ocupado || editando || !!refino} onClick={(e) => { e.stopPropagation(); aplicar(r); }}>
                                       {aplicando === r.requisito_id ? "Aplicando…" : r.accion === "reemplazar" ? "Reemplazar cláusula" : "Agregar al documento"}
                                     </button>
                                   )}
-                                  <button className="ghost" onClick={() => navigator.clipboard.writeText(r.sugerencia)}>Copiar</button>
+                                  <button className="ghost" onClick={(e) => { e.stopPropagation(); navigator.clipboard.writeText(r.sugerencia); }}>Copiar</button>
                                 </div>
                               </div>
                             )}
@@ -576,6 +584,29 @@ export default function App() {
         </aside>
       </main>
       )}
+      {doc && detalle && (() => {
+        const i = ordenados.findIndex((x) => x.requisito_id === detalle);
+        const r = resultados.find((x) => x.requisito_id === detalle);
+        if (!r) return null;
+        const n = ordenados.length;
+        const mover = (d: number) => { if (n && i >= 0) setDetalle(ordenados[(i + d + n) % n].requisito_id); };
+        return (
+          <Detalle
+            r={r}
+            req={reqs[r.requisito_id]}
+            texto={doc.texto}
+            indice={Math.max(i, 0)}
+            total={n}
+            puedeAplicar={!ocupado && !editando && !refino}
+            aplicando={aplicando === r.requisito_id}
+            onAnterior={() => mover(-1)}
+            onSiguiente={() => mover(1)}
+            onCerrar={() => setDetalle(null)}
+            onAplicar={() => aplicar(r)}
+            onVerEnDocumento={() => { setDetalle(null); setTimeout(() => irA(r.requisito_id), 60); }}
+          />
+        );
+      })()}
       <PieDePagina proveedor={proveedor} health={health} totalRequisitos={Object.keys(reqs).length} />
       {doc?.auditoria && <Informe doc={doc} tipo={tipos[doc.tipo] ?? doc.tipo} reqs={reqs} />}
     </div>
