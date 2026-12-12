@@ -58,9 +58,11 @@ export function schemaGrupo(ids: string[]) {
             sugerencia: { type: "string" },
           },
           required: ["requisito_id", "evidencias", "explicacion", "estado", "sugerencia"],
+          additionalProperties: false,
         },
       },
     },
     required: ["resultados"],
+    additionalProperties: false,
   };
 }

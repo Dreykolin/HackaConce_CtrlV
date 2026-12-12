@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, type DocMeta, type Documento, type Estado, type Requisito, type Resultado } from "./api";
+import { api, type DocMeta, type Documento, type Estado, type Health, type Proveedor, type Requisito, type Resultado } from "./api";
 import { Visor } from "./Visor";
 
 const ESTADO: Record<Estado, { label: string; orden: number }> = {
@@ -28,6 +28,9 @@ export default function App() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tipoSubida, setTipoSubida] = useState("politica_privacidad");
+  const [health, setHealth] = useState<Health | null>(null);
+  const [proveedor, setProveedorState] = useState<Proveedor>(() => (localStorage.getItem("proveedor") as Proveedor) || "ollama");
+  const setProveedor = (p: Proveedor) => { setProveedorState(p); localStorage.setItem("proveedor", p); };
   const fileRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController>();
 
@@ -38,8 +41,9 @@ export default function App() {
     api.requisitos().then((rs) => setReqs(Object.fromEntries(rs.map((r) => [r.id, r]))));
     refrescar();
     api.health().then((h) => {
-      if (!h.ollama) setAviso("Ollama no está corriendo. Ábrelo (o ejecuta `ollama serve`) y recarga.");
-      else if (!h.modeloListo) setAviso(`Falta el modelo ${h.modelo}. Ejecuta: npm run modelo`);
+      setHealth(h);
+      if (!localStorage.getItem("proveedor")) setProveedorState(h.defecto);
+      if (h.claude.disponible === false && localStorage.getItem("proveedor") === "claude") setProveedorState("ollama");
     }).catch(() => setAviso("No se puede conectar con el backend (puerto 3002)."));
   }, []);
 
@@ -82,7 +86,7 @@ export default function App() {
     setError(null);
     setProgreso({ hechos: 0, total: 0 });
     try {
-      await api.auditar(doc.id, (e) => {
+      await api.auditar(doc.id, proveedor, (e) => {
         if (e.tipo === "inicio") setProgreso({ hechos: 0, total: e.total });
         if (e.tipo === "progreso") {
           setProgreso({ hechos: e.hechos, total: e.total });
@@ -132,9 +136,26 @@ export default function App() {
       <header>
         <h1>Auditor de datos personales <small>para pymes · Ley 19.628 modificada por la Ley 21.719 · exigible desde el 15-10-2027</small></h1>
         <span className="sp" />
-        <span className="local">🔒 IA local: los documentos no salen de este computador</span>
+        <div className="switch" role="radiogroup" aria-label="Proveedor de IA">
+          <button role="radio" aria-checked={proveedor === "ollama"} className={proveedor === "ollama" ? "on" : ""}
+            disabled={!!progreso} onClick={() => setProveedor("ollama")} title={health ? `Modelo local: ${health.ollama.modelo}` : ""}>
+            🔒 Local (Ollama)
+          </button>
+          <button role="radio" aria-checked={proveedor === "claude"} className={proveedor === "claude" ? "on" : ""}
+            disabled={!!progreso || !health?.claude.disponible} onClick={() => setProveedor("claude")}
+            title={health?.claude.disponible ? `Modelo: ${health.claude.modelo}` : "Falta ANTHROPIC_API_KEY en backend/.env"}>
+            ☁️ Claude
+          </button>
+        </div>
       </header>
+      <div className={"privacidad" + (proveedor === "claude" ? " nube" : "")}>
+        {proveedor === "ollama"
+          ? "IA local: los documentos no salen de este computador."
+          : `Claude (${health?.claude.modelo ?? "API de Anthropic"}): el texto del documento se envía a la API de Anthropic para analizarlo. No uses documentos con datos reales de personas sin autorización.`}
+      </div>
       {aviso && <div className="banner">{aviso}</div>}
+      {proveedor === "ollama" && health && !health.ollama.activo && <div className="banner">Ollama no está corriendo. Ábrelo (o ejecuta <code>ollama serve</code>) y recarga.</div>}
+      {proveedor === "ollama" && health?.ollama.activo && !health.ollama.modeloListo && <div className="banner">Falta el modelo {health.ollama.modelo}. Ejecuta: <code>npm run modelo</code></div>}
       {error && <div className="banner err">{error}</div>}
 
       <main>
@@ -197,9 +218,10 @@ export default function App() {
                 <div className="num" style={{ color: colorPuntaje(puntaje) }}>{puntaje === null ? "—" : `${puntaje}%`}</div>
                 <div className="slabel">
                   cumplimiento estimado
-                  <small>{doc.auditoria && !progreso ? `${doc.auditoria.resultados.length} requisitos · ${(doc.auditoria.duracion_ms / 1000).toFixed(0)} s` : "sin auditar"}</small>
+                  <small>{doc.auditoria && !progreso ? `${doc.auditoria.resultados.length} requisitos · ${(doc.auditoria.duracion_ms / 1000).toFixed(0)} s · ${doc.auditoria.modelo}` : "sin auditar"}</small>
                 </div>
               </div>
+              {doc.auditoria?.advertencia && !progreso && <div className="banner adv">{doc.auditoria.advertencia}</div>}
               {progreso && (
                 <div className="prog">
                   <div className="bar"><i style={{ width: progreso.total ? `${(100 * progreso.hechos) / progreso.total}%` : "5%" }} /></div>

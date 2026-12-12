@@ -3,12 +3,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { schemaGrupo, systemPrompt, userPrompt } from "./prompt.js";
 import { TIPOS_DOCUMENTO, type Auditoria, type Documento, type Requisito, type Resultado } from "./tipos.js";
+import { generarJSON, modeloDe, tamGrupo, type Proveedor } from "./proveedores.js";
 
-export const OLLAMA_URL = process.env.OLLAMA_URL ?? "http://localhost:11434";
-export const MODEL = process.env.MODEL ?? "qwen2.5:7b-instruct";
-const TAM_GRUPO = 4; // requisitos por llamada: un modelo de 7B rinde mejor con pocos a la vez
-const NUM_CTX = Number(process.env.NUM_CTX ?? 4096);
-const MAX_CHARS = 9000; // ~2.500 tokens de documento: cabe en 4096 junto al prompt y la respuesta
+// Con Ollama (contexto de 4096) solo cabe ~2.500 tokens de documento; Claude no tiene ese límite práctico.
+const MAX_CHARS_OLLAMA = Number(process.env.MAX_CHARS ?? 9000);
 
 const DATA = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "data");
 
@@ -50,33 +48,20 @@ export function calcularPuntaje(rs: Resultado[]): number | null {
   return Math.round((100 * pts) / ap.length);
 }
 
-async function evaluarGrupo(doc: Documento, texto: string, grupo: Requisito[], signal: AbortSignal): Promise<Resultado[]> {
-  const ids = grupo.map((r) => r.id);
-  const resp = await fetch(`${OLLAMA_URL}/api/chat`, {
-    method: "POST",
+async function evaluarGrupo(
+  proveedor: Proveedor,
+  doc: Documento,
+  texto: string,
+  grupo: Requisito[],
+  signal: AbortSignal,
+): Promise<Resultado[]> {
+  const parsed = await generarJSON(
+    proveedor,
+    systemPrompt(TIPOS_DOCUMENTO[doc.tipo], texto),
+    userPrompt(grupo),
+    schemaGrupo(grupo.map((r) => r.id)),
     signal,
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      model: MODEL,
-      stream: false,
-      format: schemaGrupo(ids),
-      keep_alive: "30m",
-      // 4096 de contexto deja el modelo 100% en una GPU de 6 GB; con 8192 una parte cae a CPU y es mucho más lento.
-      options: { temperature: 0, num_ctx: NUM_CTX },
-      messages: [
-        { role: "system", content: systemPrompt(TIPOS_DOCUMENTO[doc.tipo], texto) },
-        { role: "user", content: userPrompt(grupo) },
-      ],
-    }),
-  });
-  if (!resp.ok) throw new Error(`Ollama respondió ${resp.status}: ${(await resp.text()).slice(0, 200)}`);
-  const j: any = await resp.json();
-  let parsed: any = {};
-  try {
-    parsed = JSON.parse(j.message?.content ?? "{}");
-  } catch {
-    /* salida no parseable */
-  }
+  );
   const brutos: any[] = Array.isArray(parsed.resultados) ? parsed.resultados : [];
 
   // Un resultado por requisito, en orden; si el modelo lo omitió, queda "sin_evaluar".
@@ -111,26 +96,32 @@ async function evaluarGrupo(doc: Documento, texto: string, grupo: Requisito[], s
   });
 }
 
-export async function* auditar(doc: Documento, signal: AbortSignal): AsyncGenerator<Evento> {
+export async function* auditar(doc: Documento, proveedor: Proveedor, signal: AbortSignal): AsyncGenerator<Evento> {
   const t0 = Date.now();
   const reqs = requisitosPara(doc);
-  const texto = doc.texto.slice(0, MAX_CHARS);
+  const recortar = proveedor === "ollama" && doc.texto.length > MAX_CHARS_OLLAMA;
+  const texto = recortar ? doc.texto.slice(0, MAX_CHARS_OLLAMA) : doc.texto;
+  const tam = tamGrupo(proveedor);
   const grupos: Requisito[][] = [];
-  for (let i = 0; i < reqs.length; i += TAM_GRUPO) grupos.push(reqs.slice(i, i + TAM_GRUPO));
+  for (let i = 0; i < reqs.length; i += tam) grupos.push(reqs.slice(i, i + tam));
 
   yield { tipo: "inicio", total: reqs.length };
   const resultados: Resultado[] = [];
   for (const g of grupos) {
-    const rs = await evaluarGrupo(doc, texto, g, signal);
+    const rs = await evaluarGrupo(proveedor, doc, texto, g, signal);
     resultados.push(...rs);
     yield { tipo: "progreso", hechos: resultados.length, total: reqs.length, resultados: rs };
   }
   const auditoria: Auditoria = {
     fecha: new Date().toISOString(),
-    modelo: MODEL,
+    proveedor,
+    modelo: modeloDe(proveedor),
     resultados,
     puntaje: calcularPuntaje(resultados),
     duracion_ms: Date.now() - t0,
+    advertencia: recortar
+      ? `El documento es largo: con el modelo local solo se auditaron los primeros ${MAX_CHARS_OLLAMA.toLocaleString("es-CL")} caracteres. Usa Claude para auditarlo completo.`
+      : undefined,
   };
   yield { tipo: "fin", auditoria };
 }

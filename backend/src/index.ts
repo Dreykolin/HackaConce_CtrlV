@@ -7,7 +7,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as store from "./store.js";
 import { extraerTexto, formatoDe } from "./extract.js";
-import { auditar, cargarRequisitos, MODEL, OLLAMA_URL } from "./auditor.js";
+import { auditar, cargarRequisitos } from "./auditor.js";
+import { CLAUDE_MODEL, ErrorProveedor, OLLAMA_MODEL, OLLAMA_URL, PROVEEDOR_DEFECTO, claudeConfigurado, esProveedor } from "./proveedores.js";
 import { TIPOS_DOCUMENTO, esTipo } from "./tipos.js";
 
 const PORT = Number(process.env.PORT ?? 3002);
@@ -19,12 +20,13 @@ app.use(express.json({ limit: "2mb" }));
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 app.get("/api/health", async (_req, res) => {
+  const claude = { disponible: claudeConfigurado(), modelo: CLAUDE_MODEL };
   try {
     const j: any = await (await fetch(`${OLLAMA_URL}/api/tags`)).json();
     const names: string[] = (j.models ?? []).map((m: any) => m.name);
-    res.json({ ollama: true, modelo: MODEL, modeloListo: names.includes(MODEL) });
+    res.json({ defecto: PROVEEDOR_DEFECTO, ollama: { activo: true, modelo: OLLAMA_MODEL, modeloListo: names.includes(OLLAMA_MODEL) }, claude });
   } catch {
-    res.json({ ollama: false, modelo: MODEL, modeloListo: false });
+    res.json({ defecto: PROVEEDOR_DEFECTO, ollama: { activo: false, modelo: OLLAMA_MODEL, modeloListo: false }, claude });
   }
 });
 
@@ -78,6 +80,9 @@ app.post("/api/ejemplos", (_req, res) => {
 app.post("/api/documentos/:id/auditar", async (req, res) => {
   const d = store.obtener(req.params.id);
   if (!d) return res.status(404).json({ error: "No existe" });
+  const proveedor = req.query.proveedor ?? PROVEEDOR_DEFECTO;
+  if (!esProveedor(proveedor)) return res.status(400).json({ error: "Proveedor inválido (ollama o claude)" });
+  if (proveedor === "claude" && !claudeConfigurado()) return res.status(400).json({ error: "Claude no está configurado: falta ANTHROPIC_API_KEY en backend/.env" });
   const ac = new AbortController();
   res.on("close", () => {
     if (!res.writableFinished) ac.abort();
@@ -86,22 +91,22 @@ app.post("/api/documentos/:id/auditar", async (req, res) => {
   res.setHeader("cache-control", "no-cache");
   const send = (e: unknown) => res.write(JSON.stringify(e) + "\n");
   try {
-    for await (const ev of auditar(d, ac.signal)) {
+    for await (const ev of auditar(d, proveedor, ac.signal)) {
       send(ev);
       if (ev.tipo === "fin") {
         d.auditoria = ev.auditoria;
         store.guardar(d);
         // Solo metadatos en el log: nunca el contenido del documento.
-        console.log(`[auditar] doc=${d.id.slice(0, 8)} tipo=${d.tipo} reqs=${ev.auditoria.resultados.length} puntaje=${ev.auditoria.puntaje} ${ev.auditoria.duracion_ms}ms`);
+        console.log(`[auditar] doc=${d.id.slice(0, 8)} proveedor=${proveedor} tipo=${d.tipo} reqs=${ev.auditoria.resultados.length} puntaje=${ev.auditoria.puntaje} ${ev.auditoria.duracion_ms}ms`);
       }
     }
   } catch (e: any) {
     if (ac.signal.aborted) return;
-    const sinOllama = e?.cause?.code === "ECONNREFUSED" || /fetch failed/.test(String(e?.message));
-    console.error(`[auditar] error: ${sinOllama ? "Ollama no disponible" : e?.message}`);
-    send({ tipo: "error", mensaje: sinOllama ? "No se puede conectar con Ollama. ¿Está iniciado?" : "Error al auditar el documento" });
+    const mensaje = e instanceof ErrorProveedor ? e.message : "Error al auditar el documento";
+    console.error(`[auditar] error proveedor=${proveedor}: ${mensaje}`);
+    send({ tipo: "error", mensaje });
   }
   res.end();
 });
 
-app.listen(PORT, () => console.log(`Auditor en http://localhost:${PORT}  (Ollama: ${OLLAMA_URL}, modelo: ${MODEL})`));
+app.listen(PORT, () => console.log(`Auditor en http://localhost:${PORT}  (por defecto: ${PROVEEDOR_DEFECTO} · Ollama: ${OLLAMA_MODEL} · Claude: ${claudeConfigurado() ? CLAUDE_MODEL : "sin API key"})`));

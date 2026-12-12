@@ -19,9 +19,17 @@ export interface Resultado {
   explicacion: string;
   sugerencia: string;
 }
+export type Proveedor = "ollama" | "claude";
+export interface Health {
+  defecto: Proveedor;
+  ollama: { activo: boolean; modelo: string; modeloListo: boolean };
+  claude: { disponible: boolean; modelo: string };
+}
 export interface Auditoria {
   fecha: string;
+  proveedor?: Proveedor;
   modelo: string;
+  advertencia?: string;
   resultados: Resultado[];
   puntaje: number | null;
   duracion_ms: number;
@@ -58,7 +66,7 @@ async function json<T>(r: Response): Promise<T> {
 }
 
 export const api = {
-  health: () => fetch("/api/health").then((r) => json<{ ollama: boolean; modelo: string; modeloListo: boolean }>(r)),
+  health: () => fetch("/api/health").then((r) => json<Health>(r)),
   tipos: () => fetch("/api/tipos").then((r) => json<Record<string, string>>(r)),
   requisitos: () => fetch("/api/requisitos").then((r) => json<Requisito[]>(r)),
   listar: () => fetch("/api/documentos").then((r) => json<DocMeta[]>(r)),
@@ -72,9 +80,12 @@ export const api = {
     return fetch("/api/documentos", { method: "POST", body: fd }).then((r) => json<Documento>(r));
   },
   /** Lee el stream NDJSON y entrega cada evento a medida que llega. */
-  async auditar(id: string, onEvento: (e: Evento) => void, signal: AbortSignal) {
-    const r = await fetch(`/api/documentos/${id}/auditar`, { method: "POST", signal });
-    if (!r.ok || !r.body) throw new Error(`Error ${r.status}`);
+  async auditar(id: string, proveedor: Proveedor, onEvento: (e: Evento) => void, signal: AbortSignal) {
+    const r = await fetch(`/api/documentos/${id}/auditar?proveedor=${proveedor}`, { method: "POST", signal });
+    if (!r.ok || !r.body) {
+      const j = await r.json().catch(() => ({}));
+      throw new Error(j.error ?? `Error ${r.status}`);
+    }
     const reader = r.body.getReader();
     const dec = new TextDecoder();
     let buf = "";

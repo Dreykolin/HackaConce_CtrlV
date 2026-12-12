@@ -28,7 +28,26 @@ npm run dev       # backend en :3002 y client en http://localhost:5174
 
 En la app, usa **"Cargar documentos de ejemplo"** y luego **"Auditar documento"**.
 
-Configuración opcional en `backend/.env` (ver `backend/.env.example`): `OLLAMA_URL`, `MODEL`, `NUM_CTX` y `PORT`.
+## Proveedor de IA: local u online
+
+Arriba a la derecha hay un selector entre dos proveedores:
+
+| | 🔒 Local (Ollama) | ☁️ Claude (API de Anthropic) |
+|---|---|---|
+| Privacidad | El documento no sale del computador | El texto se envía a Anthropic |
+| Velocidad | ~1 min por documento (GPU de 6 GB) | Una sola llamada por documento |
+| Documentos largos | Solo audita los primeros ~9.000 caracteres (avisa si recorta) | Completos |
+| Requiere | Ollama + `npm run modelo` | `ANTHROPIC_API_KEY` |
+
+Para activar Claude:
+
+1. Copia `backend/.env.example` como `backend/.env`.
+2. Completa `ANTHROPIC_API_KEY=...`.
+3. Reinicia `npm run dev`.
+
+El archivo `.env` está en `.gitignore`: **nunca subas la key a GitHub**. Sin key, el botón de Claude aparece deshabilitado.
+
+Otras variables de `backend/.env`: `PROVIDER` (proveedor por defecto), `CLAUDE_MODEL` (por defecto `claude-opus-5-5`), `OLLAMA_URL`, `MODEL`, `NUM_CTX` y `PORT`.
 
 ## Estructura
 

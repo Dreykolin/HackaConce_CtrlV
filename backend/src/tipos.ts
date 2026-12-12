@@ -35,7 +35,9 @@ export interface Resultado {
 
 export interface Auditoria {
   fecha: string;
+  proveedor?: "ollama" | "claude";
   modelo: string;
+  advertencia?: string;
   resultados: Resultado[];
   puntaje: number | null; // % de cumplimiento sobre requisitos aplicables
   duracion_ms: number;
