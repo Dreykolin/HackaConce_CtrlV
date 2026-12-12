@@ -280,22 +280,6 @@ export default function App() {
                       <span className={`estado-burbuja b-${r.estado}`} title={ESTADO[r.estado].label} aria-label={ESTADO[r.estado].label}>{ESTADO[r.estado].glifo}</span>
                       <div className="item-cuerpo">
                         <div className="item-t">{q?.titulo ?? r.requisito_id}</div>
-                        <div className="item-meta">
-                          {q && <span className="art" title={q.obligacion}>{q.articulo}{q.verificar ? " ⚠" : ""}</span>}
-                          {q && falla && (
-                            <span className={`gravedad g-${q.gravedad}`} title={`Gravedad ${q.gravedad}`}>
-                              {[1, 2, 3].map((n) => <i key={n} className={n <= nivel ? "on" : ""} />)}
-                              {q.gravedad}
-                            </span>
-                          )}
-                        </div>
-                        {falla && <p className="item-res">{r.explicacion}</p>}
-                        {falla && (
-                          <span className="item-pistas">
-                            {r.evidencias.length > 0 ? <span>{r.evidencias.length} cita{r.evidencias.length === 1 ? "" : "s"}</span> : <span className="sin-texto">no aparece en el texto</span>}
-                            {r.sugerencia && <span className="con-prop"><Icono nombre="destello" tam={11} /> propuesta lista</span>}
-                          </span>
-                        )}
                       </div>
                       <span className="item-chev" aria-hidden>›</span>
                     </li>

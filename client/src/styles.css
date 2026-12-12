@@ -777,3 +777,9 @@ li.abierto .qr-chev{transform:rotate(90deg)}
 .qt-txt b{font-size:13px;color:var(--ink)}
 .qt-txt small{font-size:11px;color:var(--mut)}
 @media (max-width: 820px){ .qr-tipos{grid-template-columns:repeat(2,1fr)} }
+
+/* Filas de resultados: solo estado + título; el resto vive en el detalle */
+.linea .item{align-items:center;padding:9px 8px 9px 0}
+.linea .item-cuerpo{padding-top:0}
+.linea .item-t{font-size:13px;line-height:1.35}
+.linea .item.cerrado .item-t{font-weight:500}
