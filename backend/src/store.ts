@@ -29,6 +29,11 @@ export function listar() {
       palabras: texto.split(/\s+/).filter(Boolean).length,
       puntaje: auditoria?.puntaje ?? null,
       auditado: !!auditoria,
+      // Resumen para métricas globales (sin enviar el contenido)
+      auditado_en: auditoria?.fecha ?? null,
+      no_cumple: auditoria?.resultados.filter((r) => r.estado === "no_cumple").length ?? 0,
+      parcial: auditoria?.resultados.filter((r) => r.estado === "parcial").length ?? 0,
+      cumple: auditoria?.resultados.filter((r) => r.estado === "cumple").length ?? 0,
     }));
 }
 

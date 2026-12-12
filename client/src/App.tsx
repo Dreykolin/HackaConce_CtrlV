@@ -254,10 +254,53 @@ export default function App() {
   const puntaje = doc?.auditoria && !progreso ? doc.auditoria.puntaje : null;
 
   const [arrastrando, setArrastrando] = useState(false);
+  const [verCumplen, setVerCumplen] = useState(false);
   /** Requisito abierto en la vista de detalle (centrada). */
   const [detalle, setDetalle] = useState<string | null>(null);
   const total = resultados.length;
   const problemas = (conteo.no_cumple ?? 0) + (conteo.parcial ?? 0);
+  // En "Todos", lo que cumple (o no aplica) se agrupa al final y se despliega a pedido.
+  const resuelto = (r: Resultado) => r.estado === "cumple" || r.estado === "no_aplica";
+  const visibles = filtro === "todos" ? ordenados.filter((r) => !resuelto(r)) : ordenados;
+  const agrupados = filtro === "todos" ? ordenados.filter(resuelto) : [];
+
+  const fila = (r: Resultado, i: number) => {
+                  const q = reqs[r.requisito_id];
+                  const falla = r.estado === "no_cumple" || r.estado === "parcial";
+                  const abierto = falla;
+                  const nivel = q ? { alta: 3, media: 2, baja: 1 }[q.gravedad] : 0;
+                  return (
+                    <li key={r.requisito_id} id={`c-${r.requisito_id}`}
+                      role="button" tabIndex={0} aria-label={`Ver detalle: ${q?.titulo ?? r.requisito_id}`}
+                      onClick={() => setDetalle(r.requisito_id)}
+                      onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) setDetalle(r.requisito_id); }}
+                      className={`item aparecer e-${r.estado}` + (activo === r.requisito_id ? " activo" : "") + (abierto ? "" : " cerrado")}
+                      style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}
+                      onMouseEnter={() => setActivo(r.requisito_id)} onMouseLeave={() => setActivo(null)}>
+                      <span className={`estado-burbuja b-${r.estado}`} title={ESTADO[r.estado].label} aria-label={ESTADO[r.estado].label}>{ESTADO[r.estado].glifo}</span>
+                      <div className="item-cuerpo">
+                        <div className="item-t">{q?.titulo ?? r.requisito_id}</div>
+                        <div className="item-meta">
+                          {q && <span className="art" title={q.obligacion}>{q.articulo}{q.verificar ? " ⚠" : ""}</span>}
+                          {q && falla && (
+                            <span className={`gravedad g-${q.gravedad}`} title={`Gravedad ${q.gravedad}`}>
+                              {[1, 2, 3].map((n) => <i key={n} className={n <= nivel ? "on" : ""} />)}
+                              {q.gravedad}
+                            </span>
+                          )}
+                        </div>
+                        {falla && <p className="item-res">{r.explicacion}</p>}
+                        {falla && (
+                          <span className="item-pistas">
+                            {r.evidencias.length > 0 ? <span>{r.evidencias.length} cita{r.evidencias.length === 1 ? "" : "s"}</span> : <span className="sin-texto">no aparece en el texto</span>}
+                            {r.sugerencia && <span className="con-prop"><Icono nombre="destello" tam={11} /> propuesta lista</span>}
+                          </span>
+                        )}
+                      </div>
+                      <span className="item-chev" aria-hidden>›</span>
+                    </li>
+                  );
+                };
 
   // El color del tipo de documento tiñe todo el espacio de trabajo (mismo lenguaje que las burbujas).
   const tipoActual = doc?.tipo ?? tipoSel;
@@ -332,7 +375,7 @@ export default function App() {
               onEjemplos={() => api.ejemplos().then(refrescar)}
             />
           ) : (
-            <Burbujas tipos={tipos} docs={docs} onElegir={setTipoSel} onEjemplos={() => api.ejemplos().then(refrescar)} />
+            <Burbujas tipos={tipos} docs={docs} reqs={Object.values(reqs)} onElegir={setTipoSel} onEjemplos={() => api.ejemplos().then(refrescar)} />
           )}
         </div>
       ) : (
@@ -394,7 +437,6 @@ export default function App() {
                     </>
                   ) : (
                     <>
-                      <button className="ghost" disabled={ocupado || !!refino} onClick={() => { setBorrador(doc.texto); setEditando(true); }}><Icono nombre="lapiz" tam={15} /> Editar</button>
                       {doc.auditoria && !doc.auditoria.desactualizada && problemas > 0 && (
                         <button className="refinar" disabled={ocupado || !!refino} onClick={refinar} title="La IA reescribe cada párrafo con falencias; tú aceptas o descartas cada cambio">
                           <Icono nombre="destello" tam={15} /> Refinar
@@ -404,8 +446,12 @@ export default function App() {
                         {progreso ? <><span className="girando"><Icono nombre="recarga" tam={15} /></span> Auditando…</> : doc.auditoria ? <><Icono nombre="recarga" tam={15} /> Re-auditar</> : <><Icono nombre="play" tam={14} /> Auditar</>}
                       </button>
                       <details className="exportar">
-                        <summary aria-label="Exportar" title="Exportar"><Icono nombre="descarga" tam={16} /></summary>
+                        <summary aria-label="Más acciones" title="Editar y exportar">⋯</summary>
                         <div className="menu" onClick={(e) => (e.currentTarget.parentElement as HTMLDetailsElement).removeAttribute("open")}>
+                          <button disabled={ocupado || !!refino} onClick={() => { setBorrador(doc.texto); setEditando(true); }}>
+                            <b><Icono nombre="lapiz" tam={13} /> Editar texto</b><span>Corrige el documento a mano</span>
+                          </button>
+                          <div className="menu-sep">Exportar</div>
                           <button disabled={!doc.auditoria || ocupado} onClick={() => window.print()}>
                             <b>Informe de auditoría</b><span>Imprimir o guardar como PDF</span>
                           </button>
@@ -421,7 +467,16 @@ export default function App() {
                   )}
                 </div>
               </div>
-              <Pasos doc={doc} refinando={!!refino} />
+              <div className="doc-barra">
+                <Pasos doc={doc} refinando={!!refino} />
+                {resultados.length > 0 && !refino && !editando && (
+                  <div className="leyenda" title="Pasa el mouse o haz clic en una marca para ver la falencia">
+                    <span><i className="l-no" />No cumple</span>
+                    <span><i className="l-par" />Parcial</span>
+                    <span><i className="l-ok" />Cumple</span>
+                  </div>
+                )}
+              </div>
               {doc.auditoria?.desactualizada && !editando && !progreso && (
                 <div className="banner adv">Editaste el texto después de auditar: vuelve a auditar para actualizar el puntaje.</div>
               )}
@@ -440,14 +495,6 @@ export default function App() {
                 <textarea className="editor" value={borrador} onChange={(e) => setBorrador(e.target.value)} spellCheck={false} />
               ) : (
                 <>
-                  {resultados.length > 0 && (
-                    <div className="leyenda">
-                      <span><i className="l-no" />No cumple</span>
-                      <span><i className="l-par" />Parcial</span>
-                      <span><i className="l-ok" />Cumple</span>
-                      <span className="hint">Pasa el mouse o haz clic en una marca para ver la falencia</span>
-                    </div>
-                  )}
                   <Visor texto={doc.texto} resultados={resultados} activo={activo} resaltado={recien} onHover={setActivo} onClick={irATarjeta} />
                 </>
               )}
@@ -472,7 +519,7 @@ export default function App() {
           {doc ? (
             <>
               {/* Puntaje: anillo grande, barra segmentada y leyenda */}
-              <section className="resumen">
+              <section className="resumen" title={doc.auditoria ? `${total} requisitos · ${(doc.auditoria.duracion_ms / 1000).toFixed(0)} s · ${doc.auditoria.modelo}` : undefined}>
                 <div className="resumen-aro">
                   <Anillo valor={puntaje} />
                   <span className="resumen-t">cumplimiento</span>
@@ -484,17 +531,11 @@ export default function App() {
                   </div>
                 ) : doc.auditoria ? (
                   <>
-                    <div className="segmentos" role="img" aria-label={`${conteo.no_cumple ?? 0} no cumple, ${conteo.parcial ?? 0} parcial, ${conteo.cumple ?? 0} cumple`}>
-                      {(["no_cumple", "parcial", "cumple"] as Estado[]).filter((k) => conteo[k]).map((k) => (
-                        <i key={k} className={`sg-${k}`} style={{ flex: conteo[k] }} />
-                      ))}
-                    </div>
                     <div className="leyenda-estados">
                       {(["no_cumple", "parcial", "cumple"] as Estado[]).map((k) => (
                         <span key={k}><i className={`dot-${k}`}>{ESTADO[k].glifo}</i><b>{conteo[k] ?? 0}</b> {ESTADO[k].label.toLowerCase()}</span>
                       ))}
                     </div>
-                    <small className="resumen-meta">{total} requisitos · {(doc.auditoria.duracion_ms / 1000).toFixed(0)} s · {doc.auditoria.modelo}</small>
                   </>
                 ) : (
                   <small className="resumen-meta">Aún no auditado. Presiona <b>Auditar</b>.</small>
@@ -519,43 +560,18 @@ export default function App() {
 
               {/* Falencias como línea de tiempo: burbuja de estado + contenido, sin cajas */}
               <ol className="linea">
-                {ordenados.map((r, i) => {
-                  const q = reqs[r.requisito_id];
-                  const falla = r.estado === "no_cumple" || r.estado === "parcial";
-                  const abierto = falla;
-                  const nivel = q ? { alta: 3, media: 2, baja: 1 }[q.gravedad] : 0;
-                  return (
-                    <li key={r.requisito_id} id={`c-${r.requisito_id}`}
-                      role="button" tabIndex={0} aria-label={`Ver detalle: ${q?.titulo ?? r.requisito_id}`}
-                      onClick={() => setDetalle(r.requisito_id)}
-                      onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) setDetalle(r.requisito_id); }}
-                      className={`item aparecer e-${r.estado}` + (activo === r.requisito_id ? " activo" : "") + (abierto ? "" : " cerrado")}
-                      style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}
-                      onMouseEnter={() => setActivo(r.requisito_id)} onMouseLeave={() => setActivo(null)}>
-                      <span className={`estado-burbuja b-${r.estado}`} title={ESTADO[r.estado].label} aria-label={ESTADO[r.estado].label}>{ESTADO[r.estado].glifo}</span>
-                      <div className="item-cuerpo">
-                        <div className="item-t">{q?.titulo ?? r.requisito_id}</div>
-                        <div className="item-meta">
-                          {q && <span className="art" title={q.obligacion}>{q.articulo}{q.verificar ? " ⚠" : ""}</span>}
-                          {q && falla && (
-                            <span className={`gravedad g-${q.gravedad}`} title={`Gravedad ${q.gravedad}`}>
-                              {[1, 2, 3].map((n) => <i key={n} className={n <= nivel ? "on" : ""} />)}
-                              {q.gravedad}
-                            </span>
-                          )}
-                        </div>
-                        {falla && <p className="item-res">{r.explicacion}</p>}
-                        {falla && (
-                          <span className="item-pistas">
-                            {r.evidencias.length > 0 ? <span>{r.evidencias.length} cita{r.evidencias.length === 1 ? "" : "s"}</span> : <span className="sin-texto">no aparece en el texto</span>}
-                            {r.sugerencia && <span className="con-prop"><Icono nombre="destello" tam={11} /> propuesta lista</span>}
-                          </span>
-                        )}
-                      </div>
+                {visibles.map(fila)}
+                {agrupados.length > 0 && (
+                  <li className="grupo-cumplen">
+                    <button className={verCumplen ? "abierto" : ""} onClick={() => setVerCumplen((v) => !v)} aria-expanded={verCumplen}>
+                      <span className="estado-burbuja b-cumple" aria-hidden>✓</span>
+                      <span><b>{agrupados.filter((r) => r.estado === "cumple").length}</b> requisito{agrupados.filter((r) => r.estado === "cumple").length === 1 ? "" : "s"} cumple{agrupados.filter((r) => r.estado === "cumple").length === 1 ? "" : "n"}
+                        {agrupados.some((r) => r.estado === "no_aplica") && <em> · {agrupados.filter((r) => r.estado === "no_aplica").length} no aplica</em>}</span>
                       <span className="item-chev" aria-hidden>›</span>
-                    </li>
-                  );
-                })}
+                    </button>
+                  </li>
+                )}
+                {verCumplen && agrupados.map((r, i) => fila(r, visibles.length + i))}
               </ol>
             </>
           ) : (
@@ -663,7 +679,7 @@ function PieDePagina({ proveedor, health, totalRequisitos }: { proveedor: Provee
 }
 
 /** Quita el prefijo del tipo ("Política de privacidad — Tienda X" → "Tienda X") cuando la lista ya está filtrada por tipo. */
-export function nombreCorto(nombre: string) {
+function nombreCorto(nombre: string) {
   const i = nombre.indexOf(" — ");
   return i > 0 && i < 60 ? nombre.slice(i + 3) : nombre;
 }

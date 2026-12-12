@@ -69,10 +69,14 @@ function Aro({ valor, tam }: { valor: number | null; tam: number }) {
 export function Burbujas(props: {
   tipos: Record<string, string>;
   docs: DocMeta[];
+  reqs: Requisito[];
   onElegir: (tipo: string) => void;
   onEjemplos: () => void;
 }) {
   const { tipos, docs } = props;
+  const [verLey, setVerLey] = useState(false);
+  const temas = [...new Set(props.reqs.map((r) => r.tema))];
+  const porGravedad = (g: Requisito["gravedad"]) => props.reqs.filter((r) => r.gravedad === g).length;
   return (
     <div className="inicio">
       <div className="inicio-intro">
@@ -100,9 +104,25 @@ export function Burbujas(props: {
           );
         })}
       </div>
-      {docs.length === 0 && (
+      {docs.length === 0 ? (
         <button className="b-ejemplos" onClick={props.onEjemplos}>✦ Cargar documentos de ejemplo para probar</button>
+      ) : (
+        <Metricas docs={docs} />
       )}
+      {props.reqs.length > 0 && (
+        <button className="ley-general" onClick={() => setVerLey(true)}>
+          <span className="lg-ico" aria-hidden><Icono nombre="documento" tam={18} /></span>
+          <span className="lg-txt">
+            <span className="lg-t">Qué revisamos</span>
+            <span className="lg-sub"><b>{props.reqs.length}</b> requisitos de la ley en {Object.keys(tipos).length} tipos de documento · {temas.length} temas</span>
+          </span>
+          <span className="ml-barra lg-barra" aria-hidden title={`${porGravedad("alta")} graves · ${porGravedad("media")} medias · ${porGravedad("baja")} leves`}>
+            {(["alta", "media", "baja"] as const).map((g) => porGravedad(g) > 0 && <i key={g} className={`mlb-${g}`} style={{ flex: porGravedad(g) }} />)}
+          </span>
+          <span className="lg-cta">Ver <span aria-hidden>→</span></span>
+        </button>
+      )}
+      {verLey && <QueRevisamos label="Todos los documentos" reqs={props.reqs} temas={temas} tipos={tipos} onCerrar={() => setVerLey(false)} />}
     </div>
   );
 }
@@ -211,7 +231,7 @@ export function PortadaTipo(props: {
 }
 
 /** Vista centrada: temas como pestañas y requisitos que se despliegan al hacer clic. */
-function QueRevisamos({ label, reqs, temas, onCerrar }: { label: string; reqs: Requisito[]; temas: string[]; onCerrar: () => void }) {
+function QueRevisamos({ label, reqs, temas, tipos, onCerrar }: { label: string; reqs: Requisito[]; temas: string[]; tipos?: Record<string, string>; onCerrar: () => void }) {
   const [tema, setTema] = useState(temas[0]);
   const [abierto, setAbierto] = useState<string | null>(null);
   const cerrarRef = useRef<HTMLButtonElement>(null);
@@ -232,7 +252,7 @@ function QueRevisamos({ label, reqs, temas, onCerrar }: { label: string; reqs: R
           <div className="det-titulos">
             <span className="det-estado qr-sub">Qué revisamos</span>
             <h2 id="qr-titulo">{label}</h2>
-            <p className="qr-intro">{reqs.length} requisitos de la Ley 19.628 modificada por la Ley 21.719, agrupados en {temas.length} temas. Elige un tema y abre un requisito para ver qué exige.</p>
+            <p className="qr-intro">{reqs.length} requisitos de la Ley 19.628 modificada por la Ley 21.719, agrupados en {temas.length} temas{tipos ? `, para ${Object.keys(tipos).length} tipos de documento` : ""}. Elige un tema y abre un requisito para ver qué exige.</p>
           </div>
           <div className="det-nav">
             <button ref={cerrarRef} className="ghost det-cerrar" onClick={onCerrar} title="Cerrar (Esc)" aria-label="Cerrar">×</button>
@@ -257,6 +277,11 @@ function QueRevisamos({ label, reqs, temas, onCerrar }: { label: string; reqs: R
                 <button className="qr-req" aria-expanded={abierto === r.id} onClick={() => setAbierto(abierto === r.id ? null : r.id)}>
                   <i className={`g-dot g-${r.gravedad}`} title={`gravedad ${r.gravedad}`} />
                   <span className="qr-req-t">{r.titulo}</span>
+                  {tipos && r.tipos.map((t) => (
+                    <span key={t} className="qr-tipo" style={{ ["--c1" as string]: infoTipo(t).c1, ["--c2" as string]: infoTipo(t).c2 }}>
+                      <Icono nombre={infoTipo(t).icono} tam={11} /> {infoTipo(t).corto}
+                    </span>
+                  ))}
                   <span className="qr-art">{r.articulo}</span>
                   <span className="qr-chev" aria-hidden>›</span>
                 </button>
@@ -275,5 +300,52 @@ function QueRevisamos({ label, reqs, temas, onCerrar }: { label: string; reqs: R
         </div>
       </div>
     </div>
+  );
+}
+
+/** "hace 5 min", "hace 2 h", "hace 3 días" */
+function haceCuanto(iso: string) {
+  const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (min < 1) return "recién";
+  if (min < 60) return `hace ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `hace ${h} h`;
+  const d = Math.round(h / 24);
+  return `hace ${d} día${d === 1 ? "" : "s"}`;
+}
+
+/** Métricas globales discretas bajo los íconos del inicio. */
+function Metricas({ docs }: { docs: DocMeta[] }) {
+  const auditados = docs.filter((d) => d.auditado);
+  const prom = promedio(docs);
+  const noCumple = auditados.reduce((s, d) => s + d.no_cumple, 0);
+  const parcial = auditados.reduce((s, d) => s + d.parcial, 0);
+  const ultima = auditados.map((d) => d.auditado_en).filter((f): f is string => !!f).sort().at(-1);
+  return (
+    <dl className="metricas" aria-label="Resumen general">
+      <div>
+        <dt>Documentos</dt>
+        <dd><b>{docs.length}</b><small>{auditados.length} auditado{auditados.length === 1 ? "" : "s"}</small></dd>
+      </div>
+      <div>
+        <dt>Cumplimiento</dt>
+        <dd>
+          <b style={{ color: colorPuntaje(prom) }}>{prom === null ? "—" : `${prom}%`}</b>
+          {prom !== null && <span className="met-barra" aria-hidden><i style={{ width: `${prom}%`, background: colorPuntaje(prom) }} /></span>}
+        </dd>
+      </div>
+      <div>
+        <dt>Por corregir</dt>
+        <dd>
+          <span className="met-punto"><i className="mp-no" />{noCumple}</span>
+          <span className="met-punto"><i className="mp-par" />{parcial}</span>
+          <small>no cumple · parcial</small>
+        </dd>
+      </div>
+      <div>
+        <dt>Última auditoría</dt>
+        <dd><b className="met-txt">{ultima ? haceCuanto(ultima) : "—"}</b></dd>
+      </div>
+    </dl>
   );
 }

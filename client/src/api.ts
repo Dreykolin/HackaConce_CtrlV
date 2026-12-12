@@ -46,6 +46,10 @@ export interface DocMeta {
   palabras: number;
   puntaje: number | null;
   auditado: boolean;
+  auditado_en: string | null;
+  no_cumple: number;
+  parcial: number;
+  cumple: number;
 }
 export interface Documento {
   id: string;
