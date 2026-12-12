@@ -6,12 +6,12 @@ import { Informe } from "./Informe";
 import { descargarDocx, descargarTxt } from "./exportar";
 import { Burbujas, Icono, PortadaTipo, infoTipo } from "./Inicio";
 
-const ESTADO: Record<Estado, { label: string; orden: number }> = {
-  no_cumple: { label: "No cumple", orden: 0 },
-  parcial: { label: "Parcial", orden: 1 },
-  sin_evaluar: { label: "Sin evaluar", orden: 2 },
-  cumple: { label: "Cumple", orden: 3 },
-  no_aplica: { label: "No aplica", orden: 4 },
+const ESTADO: Record<Estado, { label: string; orden: number; glifo: string }> = {
+  no_cumple: { label: "No cumple", orden: 0, glifo: "✕" },
+  parcial: { label: "Parcial", orden: 1, glifo: "◐" },
+  sin_evaluar: { label: "Sin evaluar", orden: 2, glifo: "?" },
+  cumple: { label: "Cumple", orden: 3, glifo: "✓" },
+  no_aplica: { label: "No aplica", orden: 4, glifo: "–" },
 };
 const GRAV = { alta: 0, media: 1, baja: 2 } as const;
 
@@ -254,8 +254,14 @@ export default function App() {
   const total = resultados.length;
   const problemas = (conteo.no_cumple ?? 0) + (conteo.parcial ?? 0);
 
+  // El color del tipo de documento tiñe todo el espacio de trabajo (mismo lenguaje que las burbujas).
+  const tipoActual = doc?.tipo ?? tipoSel;
+  const tema = tipoActual
+    ? ({ "--c1": infoTipo(tipoActual).c1, "--c2": infoTipo(tipoActual).c2 } as React.CSSProperties)
+    : ({ "--c1": "#1e3a8a", "--c2": "#1e3a8a" } as React.CSSProperties);
+
   return (
-    <div className="app">
+    <div className="app" style={tema}>
       <header className="topbar">
         <div className="brand" role="button" tabIndex={0} title="Volver al inicio"
           onClick={() => !ocupado && cerrarDoc(null)} onKeyDown={(e) => e.key === "Enter" && !ocupado && cerrarDoc(null)}>
@@ -265,6 +271,25 @@ export default function App() {
             <p>Ley 19.628 modificada por la Ley 21.719 · exigible desde el 15-10-2027</p>
           </div>
         </div>
+        <nav className="migas" aria-label="Ubicación">
+          <button onClick={() => !ocupado && cerrarDoc(null)} disabled={ocupado} className={!tipoActual ? "actual" : ""}>
+            <Icono nombre="inicio" tam={14} /> Inicio
+          </button>
+          {tipoActual && (
+            <>
+              <span className="miga-sep" aria-hidden>›</span>
+              <button onClick={() => doc && !ocupado && cerrarDoc(tipoActual)} disabled={ocupado} className={"miga-tipo" + (!doc ? " actual" : "")}>
+                <span className="miga-punto" /> {infoTipo(tipoActual).corto}
+              </button>
+            </>
+          )}
+          {doc && (
+            <>
+              <span className="miga-sep" aria-hidden>›</span>
+              <span className="actual miga-doc" title={doc.nombre}>{nombreCorto(doc.nombre)}</span>
+            </>
+          )}
+        </nav>
         <div className="switch" role="radiogroup" aria-label="Proveedor de IA">
           <button role="radio" aria-checked={proveedor === "ollama"} className={proveedor === "ollama" ? "on" : ""}
             disabled={ocupado} onClick={() => setProveedor("ollama")} title={health ? `Modelo local: ${health.ollama.modelo}` : ""}>
@@ -337,7 +362,7 @@ export default function App() {
                   <div className="dm">{d.formato.toUpperCase()} · {d.palabras} palabras</div>
                 </div>
                 {d.auditado ? (
-                  <span className="pill" style={{ background: colorPuntaje(d.puntaje) }}>{d.puntaje ?? "—"}%</span>
+                  <MiniAro valor={d.puntaje} />
                 ) : (
                   <span className="pill gris">nuevo</span>
                 )}
@@ -352,8 +377,9 @@ export default function App() {
           {doc ? (
             <div className="page">
               <div className="toolbar">
+                <div className="tb-ico" aria-hidden><Icono nombre={infoTipo(doc.tipo).icono} tam={20} /></div>
                 <div className="tb-title">
-                  <div className="titulo">{doc.nombre}</div>
+                  <div className="titulo" title={doc.nombre}>{nombreCorto(doc.nombre)}</div>
                   <div className="sub">{tipos[doc.tipo]} · {doc.formato.toUpperCase()} · {doc.texto.split(/\s+/).filter(Boolean).length} palabras</div>
                 </div>
                 <div className="acciones">
@@ -364,17 +390,17 @@ export default function App() {
                     </>
                   ) : (
                     <>
-                      <button className="ghost" disabled={ocupado || !!refino} onClick={() => { setBorrador(doc.texto); setEditando(true); }}>✏️ Editar</button>
+                      <button className="ghost" disabled={ocupado || !!refino} onClick={() => { setBorrador(doc.texto); setEditando(true); }}><Icono nombre="lapiz" tam={15} /> Editar</button>
                       {doc.auditoria && !doc.auditoria.desactualizada && problemas > 0 && (
                         <button className="refinar" disabled={ocupado || !!refino} onClick={refinar} title="La IA reescribe cada párrafo con falencias; tú aceptas o descartas cada cambio">
-                          ✨ Refinar
+                          <Icono nombre="destello" tam={15} /> Refinar
                         </button>
                       )}
                       <button className="primary" disabled={ocupado || !!refino} onClick={auditar}>
-                        {progreso ? "Auditando…" : doc.auditoria ? "↻ Re-auditar" : "▶ Auditar"}
+                        {progreso ? <><span className="girando"><Icono nombre="recarga" tam={15} /></span> Auditando…</> : doc.auditoria ? <><Icono nombre="recarga" tam={15} /> Re-auditar</> : <><Icono nombre="play" tam={14} /> Auditar</>}
                       </button>
                       <details className="exportar">
-                        <summary aria-label="Exportar">⬇</summary>
+                        <summary aria-label="Exportar" title="Exportar"><Icono nombre="descarga" tam={16} /></summary>
                         <div className="menu" onClick={(e) => (e.currentTarget.parentElement as HTMLDetailsElement).removeAttribute("open")}>
                           <button disabled={!doc.auditoria || ocupado} onClick={() => window.print()}>
                             <b>Informe de auditoría</b><span>Imprimir o guardar como PDF</span>
@@ -460,7 +486,7 @@ export default function App() {
                       <small>{total} requisitos · {(doc.auditoria.duracion_ms / 1000).toFixed(0)} s · {doc.auditoria.modelo}</small>
                     </>
                   ) : (
-                    <small>Aún no auditado. Presiona <b>▶ Auditar</b>.</small>
+                    <small>Aún no auditado. Presiona <b>Auditar</b>.</small>
                   )}
                 </div>
               </div>
@@ -471,7 +497,7 @@ export default function App() {
                   {doc.auditoria!.historial!.map((p, i) => (
                     <span key={i} style={{ color: colorPuntaje(p) }}>{i > 0 && <em>→</em>}{p}%</span>
                   ))}
-                  <b className="delta">{signo(doc.auditoria!.historial!.at(-1)! - doc.auditoria!.historial![0])}</b>
+                  <b className="delta pop" key={doc.auditoria!.historial!.length}>{signo(doc.auditoria!.historial!.at(-1)! - doc.auditoria!.historial![0])}</b>
                 </div>
               )}
               {doc.auditoria?.advertencia && !progreso && <div className="banner adv">{doc.auditoria.advertencia}</div>}
@@ -485,15 +511,16 @@ export default function App() {
                 </div>
               )}
 
-              {ordenados.map((r) => {
+              {ordenados.map((r, i) => {
                 const q = reqs[r.requisito_id];
                 const falla = r.estado === "no_cumple" || r.estado === "parcial";
                 return (
                   <div key={r.requisito_id} id={`c-${r.requisito_id}`}
-                    className={`card e-${r.estado}` + (activo === r.requisito_id ? " activo" : "") + (falla ? "" : " compacta")}
+                    className={`card aparecer e-${r.estado}` + (activo === r.requisito_id ? " activo" : "") + (falla ? "" : " compacta")}
+                    style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}
                     onMouseEnter={() => setActivo(r.requisito_id)} onMouseLeave={() => setActivo(null)}>
                     <div className="card-h">
-                      <span className={`badge b-${r.estado}`}>{ESTADO[r.estado].label}</span>
+                      <span className={`badge b-${r.estado}`}><i aria-hidden>{ESTADO[r.estado].glifo}</i>{ESTADO[r.estado].label}</span>
                       <div className="rt">{q?.titulo ?? r.requisito_id}</div>
                     </div>
                     <div className="meta">
@@ -545,7 +572,8 @@ const signo = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 /** Indicador circular del puntaje. */
 function Anillo({ valor }: { valor: number | null }) {
   const r = 30, c = 2 * Math.PI * r;
-  const pct = valor ?? 0;
+  const mostrado = useContador(valor);
+  const pct = mostrado ?? 0;
   return (
     <svg className="anillo" viewBox="0 0 76 76" role="img" aria-label={valor === null ? "Sin puntaje" : `${valor}% de cumplimiento`}>
       <circle cx="38" cy="38" r={r} className="anillo-bg" />
@@ -553,7 +581,7 @@ function Anillo({ valor }: { valor: number | null }) {
         <circle cx="38" cy="38" r={r} className="anillo-fg" stroke={colorPuntaje(valor)}
           strokeDasharray={`${(pct / 100) * c} ${c}`} transform="rotate(-90 38 38)" />
       )}
-      <text x="38" y="43" textAnchor="middle" fill={colorPuntaje(valor)}>{valor === null ? "—" : `${valor}%`}</text>
+      <text x="38" y="43" textAnchor="middle" fill={colorPuntaje(valor)}>{mostrado === null ? "—" : `${mostrado}%`}</text>
     </svg>
   );
 }
@@ -612,4 +640,43 @@ function PieDePagina({ proveedor, health, totalRequisitos }: { proveedor: Provee
 export function nombreCorto(nombre: string) {
   const i = nombre.indexOf(" — ");
   return i > 0 && i < 60 ? nombre.slice(i + 3) : nombre;
+}
+
+/** Anima un número desde su valor anterior hasta el nuevo (el puntaje "sube" en vivo). */
+function useContador(valor: number | null, ms = 900) {
+  const [mostrado, setMostrado] = useState<number | null>(valor);
+  const previo = useRef<number>(0);
+  useEffect(() => {
+    if (valor === null) { setMostrado(null); return; }
+    const reducido = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const desde = previo.current;
+    previo.current = valor;
+    if (reducido || desde === valor) { setMostrado(valor); return; }
+    const t0 = performance.now();
+    let raf = 0;
+    const paso = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms);
+      const suave = 1 - Math.pow(1 - k, 3);
+      setMostrado(Math.round(desde + (valor - desde) * suave));
+      if (k < 1) raf = requestAnimationFrame(paso);
+    };
+    raf = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(raf);
+  }, [valor, ms]);
+  return mostrado;
+}
+
+/** Anillo pequeño para la barra lateral (mismo lenguaje que las burbujas). */
+function MiniAro({ valor }: { valor: number | null }) {
+  const r = 13, c = 2 * Math.PI * r;
+  return (
+    <svg className="mini-aro" viewBox="0 0 32 32" role="img" aria-label={valor === null ? "Sin puntaje" : `${valor}%`}>
+      <circle cx="16" cy="16" r={r} className="ma-bg" />
+      {valor !== null && (
+        <circle cx="16" cy="16" r={r} className="ma-fg" stroke={colorPuntaje(valor)}
+          strokeDasharray={`${(valor / 100) * c} ${c}`} transform="rotate(-90 16 16)" />
+      )}
+      <text x="16" y="19.5" textAnchor="middle" fill={colorPuntaje(valor)}>{valor ?? "—"}</text>
+    </svg>
+  );
 }

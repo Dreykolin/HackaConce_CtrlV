@@ -376,3 +376,76 @@ mark.m-nuevo{background:#dbeafe;outline:2px solid var(--brand-2);outline-offset:
 .sidebar{position:relative}
 .sidebar.drag{background:var(--brand-soft);box-shadow:inset 0 0 0 2px var(--brand-2)}
 .soltar{font-size:12px;color:var(--brand-2);font-weight:600;padding:4px 10px}
+
+/* ============================================================
+   Identidad del espacio de trabajo: el color del tipo (--c1/--c2)
+   tiñe la navegación y los acentos, igual que las burbujas.
+   ============================================================ */
+.app{--c1:#1e3a8a;--c2:#1e3a8a}
+button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.topbar{position:relative;gap:20px}
+.topbar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--c1);opacity:.85;transition:background .3s}
+
+/* Migas de pan */
+.migas{display:flex;align-items:center;gap:4px;flex:1;min-width:0;font-size:13px;margin-left:12px;padding-left:16px;border-left:1px solid var(--line)}
+.migas button{border:none;background:none;padding:4px 8px;border-radius:999px;color:var(--mut);font-weight:500}
+.migas button:hover:not(:disabled){background:var(--surface-2);color:var(--ink)}
+.migas .actual{color:var(--ink);font-weight:650}
+.miga-sep{color:var(--line-2)}
+.miga-punto{width:8px;height:8px;border-radius:50%;background:var(--c1);display:inline-block}
+.miga-doc{padding:4px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+
+/* Cabecera del documento con burbuja plana del tipo */
+.page{border-top:4px solid var(--c1)}
+.tb-ico{width:40px;height:40px;border-radius:50%;background:var(--c1);color:#fff;display:grid;place-items:center;flex-shrink:0;box-shadow:0 4px 10px -6px var(--c2)}
+.toolbar{justify-content:flex-start}
+.toolbar .tb-title{flex:1}
+.toolbar .titulo{font-size:16.5px;letter-spacing:-.015em}
+button.primary{background:var(--c1);border-color:var(--c1)}
+button.primary:hover:not(:disabled){background:var(--c2);border-color:var(--c2)}
+.exportar summary{display:grid;place-items:center;padding:7px 10px}
+
+/* Refinar: el botón "mágico" con un brillo que recorre el borde */
+button.refinar{position:relative;overflow:hidden;background:var(--violet-soft);border-color:#ddd6fe;color:var(--violet)}
+button.refinar::before{content:"";position:absolute;inset:-2px;background:linear-gradient(110deg,transparent 30%,rgb(255 255 255 / .9) 50%,transparent 70%);
+  transform:translateX(-120%);animation:brillo-boton 3.2s ease-in-out infinite}
+button.refinar>*{position:relative}
+@keyframes brillo-boton{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
+.girando{display:inline-grid;animation:girar 1s linear infinite}
+@keyframes girar{to{transform:rotate(360deg)}}
+
+/* Pasos en el color del tipo */
+.pasos li.actual{color:var(--c2);border-color:color-mix(in srgb,var(--c1) 35%,white);background:color-mix(in srgb,var(--c1) 9%,white)}
+.pasos li.actual span{background:var(--c1)}
+
+/* Barra lateral */
+.sidebar .volver{color:var(--ink-2)}
+.docs li.sel{background:color-mix(in srgb,var(--c1) 9%,white);border-color:color-mix(in srgb,var(--c1) 30%,white)}
+.docs li.sel .doc-ico{border-color:var(--c1);color:var(--c1)}
+.side-head h3{color:var(--c2)}
+.mini-aro{width:34px;height:34px;flex-shrink:0}
+.ma-bg{fill:none;stroke:var(--line);stroke-width:3}
+.ma-fg{fill:none;stroke-width:3;stroke-linecap:round}
+.mini-aro text{font:700 9.5px var(--sans)}
+
+/* Documento: el título y las secciones se leen como documento */
+.doc-titulo{display:inline-block;font-size:1.28em;font-weight:600;letter-spacing:-.01em;color:var(--ink);margin-bottom:2px}
+.doc-h{font-weight:700;color:var(--c2)}
+mark{border-radius:4px;padding:1px 2px;margin:0 -2px}
+mark:hover{filter:saturate(1.4) brightness(.97)}
+
+/* Estados con glifo */
+.badge{display:inline-flex;align-items:center;gap:4px}
+.badge i{font-style:normal;font-size:11px;line-height:1}
+
+/* Tarjetas que entran en cascada */
+.aparecer{animation:aparecer .38s cubic-bezier(.2,.8,.3,1) both}
+@keyframes aparecer{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.pop{animation:pop .55s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pop{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
+.score{border-top:3px solid var(--c1)}
+
+@media (max-width: 1000px){ .migas{display:none} }
+@media (prefers-reduced-motion: reduce){
+  button.refinar::before,.aparecer,.pop,.girando{animation:none}
+}
