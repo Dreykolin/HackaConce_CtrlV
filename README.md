@@ -39,6 +39,10 @@ La IA propone y la persona decide: nada se modifica sin que el usuario lo acepte
 
 También se puede **editar el texto a mano** (✏️ Editar) y **arrastrar archivos** al panel izquierdo para subirlos.
 
+**Exportar (⬇):** informe de auditoría para imprimir o guardar como PDF; documento corregido en Word (.docx), con los [campos a completar] resaltados en amarillo; o en texto plano.
+
+Refinar advierte si una propuesta todavía contiene frases vagas o abusivas ("otros fines que la empresa estime convenientes", "sin previo aviso", etc.). La lista está en `data/frases_problema.json`, la comparten backend y cliente, y se puede ampliar sin tocar código.
+
 ## Proveedor de IA: local u online
 
 Arriba a la derecha hay un selector entre dos proveedores:

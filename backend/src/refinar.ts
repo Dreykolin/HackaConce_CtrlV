@@ -1,5 +1,9 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { requisitosPara } from "./auditor.js";
 import { generarJSON, type Proveedor } from "./proveedores.js";
+import { enParalelo } from "./paralelo.js";
 import { TIPOS_DOCUMENTO, type Documento, type Requisito, type Resultado } from "./tipos.js";
 
 /**
@@ -16,6 +20,16 @@ export interface Propuesta {
   propuesto: string;
   requisitos: string[];
   resumen: string;
+  orden: number; // posición en el documento, para mostrar las propuestas en orden aunque lleguen en paralelo
+  alertas: string[]; // frases problemáticas que la propuesta todavía contiene
+}
+
+/** Control determinista sobre lo que propone la IA (lista en data/frases_problema.json, compartida con el cliente). */
+const FRASES_PROBLEMA = (
+  JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "data", "frases_problema.json"), "utf8")).frases as { patron: string; motivo: string }[]
+).map((x) => [new RegExp(x.patron, "i"), x.motivo] as const);
+export function alertasDe(texto: string): string[] {
+  return FRASES_PROBLEMA.filter(([re]) => re.test(texto)).map(([, m]) => m);
 }
 
 export type EventoRefinar =
@@ -77,6 +91,8 @@ REGLAS
 - Escribe en español de Chile, claro y sin jerga innecesaria, manteniendo el tono y el formato del documento (numeración, títulos, viñetas).
 - Conserva toda la información original que sea lícita; solo cambia o agrega lo necesario para cumplir los requisitos indicados.
 - No inventes datos concretos de la empresa (nombres, RUT, direcciones, correos, plazos internos, países): escríbelos entre corchetes para que la empresa los complete, por ejemplo [correo de contacto].
+- Escribe como la empresa le habla al titular ("Puedes retirar tu consentimiento…", "Respondemos en…"). Nunca escribas instrucciones o recomendaciones sobre el documento ("Deberá informarse…", "Se debe indicar…", "Se recomienda…").
+- Elimina o reemplaza las expresiones vagas o abusivas, aunque estén en el original: "otros fines que la empresa estime convenientes", "sin previo aviso", "cuando nos sea posible", "al seguir usando el sitio aceptas", "medidas razonables", "de forma indefinida", "libremente". Cámbialas por finalidades concretas, plazos concretos, consentimiento explícito y medidas específicas.
 - "texto_nuevo": SOLO el texto final, listo para pegar. Sin comentarios, sin comillas y sin prefijos como "Texto:".
 - "resumen_cambios": una frase que explique qué cambiaste y por qué.
 - Responde SOLO con el JSON pedido.`;
@@ -97,44 +113,45 @@ export async function* refinar(doc: Documento, proveedor: Proveedor, signal: Abo
   if (!auditoria) throw new Error("El documento no está auditado");
   const reqs = requisitosPara(doc);
   const { parrafos, porParrafo, omisiones } = planificar(doc.texto, auditoria.resultados);
-  const tareas = [...porParrafo.keys()].sort((a, b) => a - b);
-  const total = tareas.length + (omisiones.length ? 1 : 0);
   const sys = sistema(TIPOS_DOCUMENTO[doc.tipo]);
-  yield { tipo: "inicio", total };
 
-  let hechos = 0;
-  for (const k of tareas) {
-    const p = parrafos[k];
-    const rs = porParrafo.get(k)!;
-    const user = `Reescribe este PÁRRAFO del documento para que cumpla los requisitos indicados.\n\nPÁRRAFO:\n"""\n${p.texto.trim()}\n"""\n\nREQUISITOS QUE NO CUMPLE:\n${describir(reqs, rs)}`;
-    const j = await generarJSON(proveedor, sys, user, SCHEMA, signal);
-    hechos++;
-    const propuesto = limpiar(j?.texto_nuevo);
-    if (!propuesto || propuesto === p.texto.trim()) {
-      yield { tipo: "sin_cambios", hechos, total };
-      continue;
-    }
-    yield {
-      tipo: "propuesta",
-      hechos,
-      total,
-      propuesta: { id: `p${k}`, tipo: "parrafo", original: p.texto.trim(), propuesto, requisitos: rs.map((r) => r.requisito_id), resumen: limpiar(j?.resumen_cambios) },
-    };
+  // Una tarea por párrafo con falencias, más una para las cláusulas omitidas.
+  const tareas: (() => Promise<Propuesta | null>)[] = [...porParrafo.keys()]
+    .sort((a, b) => a - b)
+    .map((k) => async () => {
+      const p = parrafos[k];
+      const rs = porParrafo.get(k)!;
+      const user = `Reescribe este PÁRRAFO del documento para que cumpla los requisitos indicados.\n\nPÁRRAFO:\n"""\n${p.texto.trim()}\n"""\n\nREQUISITOS QUE NO CUMPLE:\n${describir(reqs, rs)}`;
+      const j = await generarJSON(proveedor, sys, user, SCHEMA, signal);
+      const propuesto = limpiar(j?.texto_nuevo);
+      if (!propuesto || propuesto === p.texto.trim()) return null;
+      return {
+        id: `p${k}`, tipo: "parrafo", original: p.texto.trim(), propuesto, orden: k,
+        requisitos: rs.map((r) => r.requisito_id), resumen: limpiar(j?.resumen_cambios), alertas: alertasDe(propuesto),
+      };
+    });
+  if (omisiones.length) {
+    tareas.push(async () => {
+      const titulos = parrafos.map((p) => p.texto.split("\n")[0]).filter((l) => /^\s*\d+[.)]/.test(l)).join("\n") || "(sin numeración)";
+      const user = `El documento NO contiene nada sobre los siguientes requisitos. Redacta las cláusulas nuevas que faltan, listas para agregar al final del documento (usa títulos numerados que continúen la numeración existente).\n\nREQUISITOS OMITIDOS:\n${describir(reqs, omisiones)}\n\nTítulos actuales del documento:\n${titulos}`;
+      const j = await generarJSON(proveedor, sys, user, SCHEMA, signal);
+      const propuesto = limpiar(j?.texto_nuevo);
+      if (!propuesto) return null;
+      return {
+        id: "faltantes", tipo: "faltantes", original: "", propuesto, orden: Number.MAX_SAFE_INTEGER,
+        requisitos: omisiones.map((r) => r.requisito_id), resumen: limpiar(j?.resumen_cambios), alertas: alertasDe(propuesto),
+      };
+    });
   }
 
-  if (omisiones.length) {
-    const user = `El documento NO contiene nada sobre los siguientes requisitos. Redacta las cláusulas nuevas que faltan, listas para agregar al final del documento (puedes usar títulos numerados que continúen la numeración existente).\n\nREQUISITOS OMITIDOS:\n${describir(reqs, omisiones)}\n\nPara mantener la numeración, estos son los títulos actuales del documento:\n${parrafos.map((p) => p.texto.split("\n")[0]).filter((l) => /^\s*\d+[.)]/.test(l)).join("\n") || "(sin numeración)"}`;
-    const j = await generarJSON(proveedor, sys, user, SCHEMA, signal);
+  const total = tareas.length;
+  yield { tipo: "inicio", total };
+  // Con Claude se piden varias propuestas a la vez; con Ollama (una GPU) de a una.
+  let hechos = 0;
+  for await (const propuesta of enParalelo(tareas, proveedor === "claude" ? 4 : 1)) {
     hechos++;
-    const propuesto = limpiar(j?.texto_nuevo);
-    if (propuesto) {
-      yield {
-        tipo: "propuesta",
-        hechos,
-        total,
-        propuesta: { id: "faltantes", tipo: "faltantes", original: "", propuesto, requisitos: omisiones.map((r) => r.requisito_id), resumen: limpiar(j?.resumen_cambios) },
-      };
-    } else yield { tipo: "sin_cambios", hechos, total };
+    if (propuesta) yield { tipo: "propuesta", hechos, total, propuesta };
+    else yield { tipo: "sin_cambios", hechos, total };
   }
   yield { tipo: "fin" };
 }

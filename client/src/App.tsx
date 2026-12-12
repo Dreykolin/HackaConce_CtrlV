@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type DocMeta, type Documento, type Estado, type Health, type Proveedor, type Requisito, type Resultado } from "./api";
 import { Visor } from "./Visor";
 import { Refinador, type PropuestaUI } from "./Refinador";
+import { Informe } from "./Informe";
+import { descargarDocx, descargarTxt } from "./exportar";
 
 const ESTADO: Record<Estado, { label: string; orden: number }> = {
   no_cumple: { label: "No cumple", orden: 0 },
@@ -336,6 +338,20 @@ export default function App() {
                       <button className="primary" disabled={ocupado || !!refino} onClick={auditar}>
                         {progreso ? "Auditando…" : doc.auditoria ? "↻ Re-auditar" : "▶ Auditar"}
                       </button>
+                      <details className="exportar">
+                        <summary aria-label="Exportar">⬇</summary>
+                        <div className="menu" onClick={(e) => (e.currentTarget.parentElement as HTMLDetailsElement).removeAttribute("open")}>
+                          <button disabled={!doc.auditoria || ocupado} onClick={() => window.print()}>
+                            <b>Informe de auditoría</b><span>Imprimir o guardar como PDF</span>
+                          </button>
+                          <button onClick={() => descargarDocx(doc).catch((e) => setError(`No se pudo generar el Word: ${e.message}`))}>
+                            <b>Documento en Word (.docx)</b><span>Con los [campos a completar] resaltados</span>
+                          </button>
+                          <button onClick={() => descargarTxt(doc)}>
+                            <b>Documento en texto (.txt)</b><span>Texto plano</span>
+                          </button>
+                        </div>
+                      </details>
                     </>
                   )}
                 </div>
@@ -483,6 +499,7 @@ export default function App() {
           <div className="disclaimer">Herramienta de apoyo: no reemplaza la revisión de un abogado.</div>
         </aside>
       </main>
+      {doc?.auditoria && <Informe doc={doc} tipo={tipos[doc.tipo] ?? doc.tipo} reqs={reqs} />}
     </div>
   );
 }

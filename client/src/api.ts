@@ -63,6 +63,8 @@ export interface Propuesta {
   propuesto: string;
   requisitos: string[];
   resumen: string;
+  orden: number;
+  alertas: string[];
 }
 export type EventoRefinar =
   | { tipo: "inicio"; total: number }

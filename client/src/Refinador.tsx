@@ -1,4 +1,5 @@
 import type { Propuesta, Requisito } from "./api";
+import { alertasDe } from "./frases";
 
 export type Decision = "pendiente" | "aceptada" | "descartada";
 export interface PropuestaUI extends Propuesta {
@@ -36,7 +37,7 @@ export function Refinador(props: {
         {progreso && <div className="bar"><i style={{ width: progreso.total ? `${(100 * progreso.hechos) / progreso.total}%` : "5%" }} /></div>}
       </div>
 
-      {propuestas.map((p) => (
+      {[...propuestas].sort((a, b) => a.orden - b.orden).map((p) => (
         <div key={p.id} className={`prop d-${p.decision}`}>
           <div className="prop-top">
             <span className="tag">{p.tipo === "faltantes" ? "Cláusulas nuevas" : "Párrafo"}</span>
@@ -45,6 +46,11 @@ export function Refinador(props: {
             ))}
           </div>
           {p.resumen && <p className="prop-res">{p.resumen}</p>}
+          {alertasDe(p.editado).length > 0 && p.decision !== "descartada" && (
+            <div className="prop-alerta">
+              ⚠ Revisa antes de aceptar: {alertasDe(p.editado).join(" · ")}
+            </div>
+          )}
           <div className="prop-cols">
             <div className="antes">
               <label>Antes</label>

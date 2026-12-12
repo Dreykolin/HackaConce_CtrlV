@@ -1,0 +1,14 @@
+{
+  "_descripcion": "Frases vagas, abusivas o de instrucción que no deberían quedar en un documento que busca cumplir la ley. Se usan para advertir en las propuestas de Refinar. Cada patrón es una expresión regular (sin distinguir mayúsculas).",
+  "frases": [
+    { "patron": "(?:que|como)\\s+(?:la empresa|la compañ[ií]a|estimemos|estime)\\s+\\w*\\s*convenientes?", "motivo": "finalidad abierta (\"que la empresa estime conveniente\")" },
+    { "patron": "otros fines|todos los fines|cualquier (?:otro )?fin", "motivo": "finalidad no específica" },
+    { "patron": "sin (?:previo )?aviso", "motivo": "cesión o cambio sin aviso al titular" },
+    { "patron": "cuando (?:nos )?sea posible", "motivo": "plazo de respuesta indefinido" },
+    { "patron": "al (?:seguir|continuar) (?:usando|utilizando)", "motivo": "consentimiento tácito por uso" },
+    { "patron": "medidas razonables", "motivo": "seguridad descrita en forma genérica" },
+    { "patron": "de forma indefinida|indefinidamente", "motivo": "conservación indefinida" },
+    { "patron": "libremente", "motivo": "facultad sin límites (\"libremente\")" },
+    { "patron": "deber[áa] (?:informarse|indicarse|incluirse)|se (?:debe|deber[íi]a|recomienda) (?:indicar|informar|incluir)", "motivo": "frase de instrucción, no texto del documento" }
+  ]
+}
