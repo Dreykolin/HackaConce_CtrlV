@@ -449,3 +449,91 @@ mark:hover{filter:saturate(1.4) brightness(.97)}
 @media (prefers-reduced-motion: reduce){
   button.refinar::before,.aparecer,.pop,.girando{animation:none}
 }
+
+/* ============================================================
+   Panel de resultados: resumen, evolución y línea de tiempo
+   ============================================================ */
+.panel{gap:14px;background:var(--surface)}
+
+/* Resumen del puntaje: sin caja, anillo grande centrado */
+.resumen{display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 4px 4px}
+.resumen-aro{position:relative;display:grid;place-items:center}
+.resumen .anillo{width:116px;height:116px}
+.resumen .anillo-bg{stroke:var(--surface-2);stroke-width:7}
+.resumen .anillo-fg{stroke-width:7}
+.resumen .anillo text{font:800 17px var(--sans);letter-spacing:-.02em}
+.resumen-aro{gap:2px}
+.resumen-t{font-size:9.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--mut);font-weight:700}
+.resumen-prog{width:100%;display:flex;flex-direction:column;gap:6px;align-items:center}
+.resumen-prog .bar{width:100%}
+.resumen-prog small,.resumen-meta{color:var(--mut);font-size:11px;text-align:center}
+.segmentos{display:flex;gap:3px;width:100%;height:8px}
+.segmentos i{border-radius:999px;min-width:8px}
+.sg-no_cumple{background:var(--red)}.sg-parcial{background:var(--amber)}.sg-cumple{background:var(--green)}
+.leyenda-estados{display:flex;justify-content:space-between;width:100%;font-size:11.5px;color:var(--mut)}
+.leyenda-estados span{display:flex;align-items:center;gap:4px}
+.leyenda-estados b{color:var(--ink);font-size:13px}
+.leyenda-estados i,.estado-burbuja{font-style:normal;display:grid;place-items:center;border-radius:50%;color:#fff;font-weight:800;line-height:1}
+.leyenda-estados i{width:16px;height:16px;font-size:9px}
+.dot-no_cumple,.b-no_cumple.estado-burbuja{background:var(--red)}
+.dot-parcial,.b-parcial.estado-burbuja{background:var(--amber)}
+.dot-cumple,.b-cumple.estado-burbuja{background:var(--green)}
+
+/* Evolución con mini gráfico */
+.evolucion{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:var(--surface-2)}
+.ev-txt{display:flex;flex-direction:column;gap:1px}
+.ev-t{font-size:9.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);font-weight:700}
+.ev-valores{display:flex;align-items:baseline;gap:4px;font-size:13px}
+.ev-valores em{font-style:normal;color:var(--mut)}
+.ev-graf{width:100%;height:40px;overflow:visible}
+.ev-guia{stroke:var(--line);stroke-dasharray:2 3}
+.ev-linea{fill:none;stroke:var(--c1);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;opacity:.5}
+.ev-punto{stroke:#fff;stroke-width:1.5}
+.evolucion .delta{margin:0;background:var(--green-soft);color:var(--green);border-radius:999px;padding:3px 9px;font-size:12.5px}
+.evolucion .delta.neg{background:var(--red-soft);color:var(--red)}
+
+/* Filtro segmentado */
+.segmentado{display:flex;padding:3px;gap:2px;background:var(--surface-2);border-radius:12px}
+.segmentado button{flex:1;border:none;background:none;border-radius:9px;padding:5px 6px;font-size:11.5px;color:var(--mut);gap:5px}
+.segmentado button b{color:var(--ink-2);font-weight:700}
+.segmentado button.on{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.segmentado i{width:7px;height:7px;border-radius:50%}
+.punto-no_cumple{background:var(--red)}.punto-parcial{background:var(--amber)}.punto-cumple{background:var(--green)}.punto-no_aplica,.punto-sin_evaluar{background:var(--line-2)}
+
+/* Línea de tiempo de requisitos */
+.linea{list-style:none;margin:0;padding:0;position:relative}
+.linea::before{content:"";position:absolute;left:13px;top:14px;bottom:14px;width:2px;background:var(--line);border-radius:2px}
+.item{position:relative;display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:10px 8px 12px 0;border-radius:12px;transition:background .15s}
+.item:hover,.item.activo{background:var(--surface-2)}
+.item.activo .estado-burbuja{box-shadow:0 0 0 4px color-mix(in srgb,var(--c1) 25%,transparent)}
+.estado-burbuja{width:28px;height:28px;font-size:12px;position:relative;z-index:1;box-shadow:0 0 0 4px var(--surface);background:var(--line-2)}
+.item:hover .estado-burbuja{box-shadow:0 0 0 4px var(--surface-2)}
+.item-cuerpo{min-width:0;padding-top:3px}
+.item-t{font-weight:650;line-height:1.3;font-size:13px}
+.item.cerrado .item-t{font-weight:500;color:var(--ink-2)}
+.item-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:4px;font-size:11px;color:var(--mut)}
+.item-meta .art{background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-variant-numeric:tabular-nums}
+.item:hover .item-meta .art{background:var(--surface)}
+.gravedad{display:inline-flex;align-items:center;gap:2px;text-transform:capitalize}
+.gravedad i{width:6px;height:6px;border-radius:50%;background:var(--line-2)}
+.gravedad.g-alta i.on{background:var(--red)}.gravedad.g-media i.on{background:var(--amber)}.gravedad.g-baja i.on{background:var(--mut)}
+.gravedad.g-alta{color:var(--red);font-weight:600}.gravedad.g-media{color:#b45309;font-weight:600}
+.gravedad i:last-of-type{margin-right:3px}
+.item-exp{margin:8px 0;font-size:12.5px;color:var(--ink-2);line-height:1.5}
+/* Cita: fragmento del documento con el subrayado del estado, recortado a 2 líneas */
+.cita{display:block;width:100%;text-align:left;border:none;background:none;padding:0;margin:0 0 6px;font:italic 12.5px/1.55 var(--serif);color:#334155}
+.cita span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding:0 2px}
+.cita.c-no_cumple span{background:linear-gradient(transparent 62%,var(--red-soft) 62%)}
+.cita.c-parcial span{background:linear-gradient(transparent 62%,var(--amber-soft) 62%)}
+.cita.c-cumple span{background:linear-gradient(transparent 62%,var(--green-soft) 62%)}
+.cita:hover span{-webkit-line-clamp:unset;color:var(--ink)}
+/* Propuesta de redacción */
+.propuesta{margin-top:8px;border-radius:12px;padding:10px 12px;background:color-mix(in srgb,var(--c1) 6%,white);border:1px dashed color-mix(in srgb,var(--c1) 35%,white)}
+.prop-t{display:flex;align-items:center;gap:5px;font-size:10px;text-transform:uppercase;letter-spacing:.08em;font-weight:800;color:var(--c2)}
+.propuesta p{margin:6px 0 8px;font-size:12.5px;line-height:1.5;white-space:pre-wrap;color:var(--ink)}
+.prop-btns{display:flex;gap:6px;flex-wrap:wrap}
+.prop-btns button{font-size:12px;padding:4px 11px;border-radius:999px}
+.prop-btns .ghost{border-color:color-mix(in srgb,var(--c1) 30%,white)}
+/* La cabecera del documento: los botones pasan a otra fila antes de aplastar el título */
+.toolbar{flex-wrap:wrap;row-gap:10px}
+.toolbar .tb-title{min-width:220px}

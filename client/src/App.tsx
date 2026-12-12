@@ -467,93 +467,109 @@ export default function App() {
         <aside className="panel">
           {doc ? (
             <>
-              <div className="score">
-                <Anillo valor={puntaje} />
-                <div className="score-info">
-                  <div className="score-t">Cumplimiento estimado</div>
-                  {progreso ? (
-                    <>
-                      <div className="bar"><i style={{ width: progreso.total ? `${(100 * progreso.hechos) / progreso.total}%` : "5%" }} /></div>
-                      <small>Revisando requisitos {progreso.hechos}/{progreso.total || "…"}</small>
-                    </>
-                  ) : doc.auditoria ? (
-                    <>
-                      <div className="mini-barras">
-                        {(["no_cumple", "parcial", "cumple"] as Estado[]).map((k) => (
-                          <i key={k} className={`mb-${k}`} style={{ flex: conteo[k] ?? 0 }} title={`${ESTADO[k].label}: ${conteo[k] ?? 0}`} />
-                        ))}
-                      </div>
-                      <small>{total} requisitos · {(doc.auditoria.duracion_ms / 1000).toFixed(0)} s · {doc.auditoria.modelo}</small>
-                    </>
-                  ) : (
-                    <small>Aún no auditado. Presiona <b>Auditar</b>.</small>
-                  )}
+              {/* Puntaje: anillo grande, barra segmentada y leyenda */}
+              <section className="resumen">
+                <div className="resumen-aro">
+                  <Anillo valor={puntaje} />
+                  <span className="resumen-t">cumplimiento</span>
                 </div>
-              </div>
+                {progreso ? (
+                  <div className="resumen-prog">
+                    <div className="bar"><i style={{ width: progreso.total ? `${(100 * progreso.hechos) / progreso.total}%` : "5%" }} /></div>
+                    <small>Revisando requisitos {progreso.hechos}/{progreso.total || "…"}</small>
+                  </div>
+                ) : doc.auditoria ? (
+                  <>
+                    <div className="segmentos" role="img" aria-label={`${conteo.no_cumple ?? 0} no cumple, ${conteo.parcial ?? 0} parcial, ${conteo.cumple ?? 0} cumple`}>
+                      {(["no_cumple", "parcial", "cumple"] as Estado[]).filter((k) => conteo[k]).map((k) => (
+                        <i key={k} className={`sg-${k}`} style={{ flex: conteo[k] }} />
+                      ))}
+                    </div>
+                    <div className="leyenda-estados">
+                      {(["no_cumple", "parcial", "cumple"] as Estado[]).map((k) => (
+                        <span key={k}><i className={`dot-${k}`}>{ESTADO[k].glifo}</i><b>{conteo[k] ?? 0}</b> {ESTADO[k].label.toLowerCase()}</span>
+                      ))}
+                    </div>
+                    <small className="resumen-meta">{total} requisitos · {(doc.auditoria.duracion_ms / 1000).toFixed(0)} s · {doc.auditoria.modelo}</small>
+                  </>
+                ) : (
+                  <small className="resumen-meta">Aún no auditado. Presiona <b>Auditar</b>.</small>
+                )}
+              </section>
 
               {!progreso && (doc.auditoria?.historial?.length ?? 0) > 1 && (
-                <div className="historial" title="Evolución del puntaje a medida que corriges el documento">
-                  <span className="h-t">Evolución</span>
-                  {doc.auditoria!.historial!.map((p, i) => (
-                    <span key={i} style={{ color: colorPuntaje(p) }}>{i > 0 && <em>→</em>}{p}%</span>
-                  ))}
-                  <b className="delta pop" key={doc.auditoria!.historial!.length}>{signo(doc.auditoria!.historial!.at(-1)! - doc.auditoria!.historial![0])}</b>
-                </div>
+                <Evolucion historial={doc.auditoria!.historial!} />
               )}
               {doc.auditoria?.advertencia && !progreso && <div className="banner adv">{doc.auditoria.advertencia}</div>}
 
               {resultados.length > 0 && (
-                <div className="chips">
-                  <button className={filtro === "todos" ? "on" : ""} onClick={() => setFiltro("todos")}>Todos <b>{total}</b></button>
+                <div className="segmentado" role="tablist" aria-label="Filtrar por estado">
+                  <button role="tab" aria-selected={filtro === "todos"} className={filtro === "todos" ? "on" : ""} onClick={() => setFiltro("todos")}>Todos <b>{total}</b></button>
                   {(Object.keys(ESTADO) as Estado[]).filter((k) => conteo[k]).map((k) => (
-                    <button key={k} className={`c-${k}` + (filtro === k ? " on" : "")} onClick={() => setFiltro(k)}>{ESTADO[k].label} <b>{conteo[k]}</b></button>
+                    <button key={k} role="tab" aria-selected={filtro === k} className={filtro === k ? "on" : ""} onClick={() => setFiltro(k)}>
+                      <i className={`punto-${k}`} />{ESTADO[k].label} <b>{conteo[k]}</b>
+                    </button>
                   ))}
                 </div>
               )}
 
-              {ordenados.map((r, i) => {
-                const q = reqs[r.requisito_id];
-                const falla = r.estado === "no_cumple" || r.estado === "parcial";
-                return (
-                  <div key={r.requisito_id} id={`c-${r.requisito_id}`}
-                    className={`card aparecer e-${r.estado}` + (activo === r.requisito_id ? " activo" : "") + (falla ? "" : " compacta")}
-                    style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}
-                    onMouseEnter={() => setActivo(r.requisito_id)} onMouseLeave={() => setActivo(null)}>
-                    <div className="card-h">
-                      <span className={`badge b-${r.estado}`}><i aria-hidden>{ESTADO[r.estado].glifo}</i>{ESTADO[r.estado].label}</span>
-                      <div className="rt">{q?.titulo ?? r.requisito_id}</div>
-                    </div>
-                    <div className="meta">
-                      {q && <span title={q.obligacion}>{q.articulo}{q.verificar ? " ⚠" : ""}</span>}
-                      {q && falla && <span className={`grav g-${q.gravedad}`}>gravedad {q.gravedad}</span>}
-                    </div>
-                    {falla || activo === r.requisito_id ? (
-                      <>
-                        <p>{r.explicacion}</p>
-                        {r.evidencias.length > 0 ? (
-                          r.evidencias.slice(0, 2).map((ev, i) => <q key={i} onClick={() => irA(r.requisito_id)} title="Ver en el documento">{ev}</q>)
-                        ) : (
-                          falla && <div className="ausente">⊘ No aparece en el documento</div>
-                        )}
-                        {r.sugerencia && (
-                          <div className="sug">
-                            <div className="sug-t">Redacción sugerida</div>
-                            <span>{r.sugerencia}</span>
-                            <div className="sug-acc">
-                              {falla && (
-                                <button className="primary" disabled={ocupado || editando || !!refino} onClick={() => aplicar(r)}>
-                                  {aplicando === r.requisito_id ? "Aplicando…" : r.accion === "reemplazar" ? "Reemplazar cláusula" : "Agregar al documento"}
+              {/* Falencias como línea de tiempo: burbuja de estado + contenido, sin cajas */}
+              <ol className="linea">
+                {ordenados.map((r, i) => {
+                  const q = reqs[r.requisito_id];
+                  const falla = r.estado === "no_cumple" || r.estado === "parcial";
+                  const abierto = falla || activo === r.requisito_id;
+                  const nivel = q ? { alta: 3, media: 2, baja: 1 }[q.gravedad] : 0;
+                  return (
+                    <li key={r.requisito_id} id={`c-${r.requisito_id}`}
+                      className={`item aparecer e-${r.estado}` + (activo === r.requisito_id ? " activo" : "") + (abierto ? "" : " cerrado")}
+                      style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}
+                      onMouseEnter={() => setActivo(r.requisito_id)} onMouseLeave={() => setActivo(null)}>
+                      <span className={`estado-burbuja b-${r.estado}`} title={ESTADO[r.estado].label} aria-label={ESTADO[r.estado].label}>{ESTADO[r.estado].glifo}</span>
+                      <div className="item-cuerpo">
+                        <div className="item-t">{q?.titulo ?? r.requisito_id}</div>
+                        <div className="item-meta">
+                          {q && <span className="art" title={q.obligacion}>{q.articulo}{q.verificar ? " ⚠" : ""}</span>}
+                          {q && falla && (
+                            <span className={`gravedad g-${q.gravedad}`} title={`Gravedad ${q.gravedad}`}>
+                              {[1, 2, 3].map((n) => <i key={n} className={n <= nivel ? "on" : ""} />)}
+                              {q.gravedad}
+                            </span>
+                          )}
+                        </div>
+                        {abierto && (
+                          <>
+                            <p className="item-exp">{r.explicacion}</p>
+                            {r.evidencias.length > 0 ? (
+                              r.evidencias.slice(0, 2).map((ev, j) => (
+                                <button key={j} className={`cita c-${r.estado}`} onClick={() => irA(r.requisito_id)} title="Ver en el documento">
+                                  <span>{ev}</span>
                                 </button>
-                              )}
-                              <button onClick={() => navigator.clipboard.writeText(r.sugerencia)}>Copiar</button>
-                            </div>
-                          </div>
+                              ))
+                            ) : (
+                              falla && <div className="ausente">⊘ No aparece en el documento</div>
+                            )}
+                            {r.sugerencia && (
+                              <div className="propuesta">
+                                <div className="prop-t"><Icono nombre="destello" tam={13} /> Propuesta de redacción</div>
+                                <p>{r.sugerencia}</p>
+                                <div className="prop-btns">
+                                  {falla && (
+                                    <button className="primary" disabled={ocupado || editando || !!refino} onClick={() => aplicar(r)}>
+                                      {aplicando === r.requisito_id ? "Aplicando…" : r.accion === "reemplazar" ? "Reemplazar cláusula" : "Agregar al documento"}
+                                    </button>
+                                  )}
+                                  <button className="ghost" onClick={() => navigator.clipboard.writeText(r.sugerencia)}>Copiar</button>
+                                </div>
+                              </div>
+                            )}
+                          </>
                         )}
-                      </>
-                    ) : null}
-                  </div>
-                );
-              })}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
             </>
           ) : (
             <div className="panel-vacio">Los resultados de la auditoría aparecerán aquí.</div>
@@ -678,5 +694,33 @@ function MiniAro({ valor }: { valor: number | null }) {
       )}
       <text x="16" y="19.5" textAnchor="middle" fill={colorPuntaje(valor)}>{valor ?? "—"}</text>
     </svg>
+  );
+}
+
+/** Mini gráfico con la evolución del puntaje entre auditorías. */
+function Evolucion({ historial }: { historial: number[] }) {
+  const w = 150, h = 40, pad = 6;
+  const n = historial.length;
+  const x = (i: number) => pad + (n === 1 ? 0 : (i * (w - 2 * pad)) / (n - 1));
+  const y = (v: number) => h - pad - (v / 100) * (h - 2 * pad);
+  const puntos = historial.map((v, i) => `${x(i)},${y(v)}`).join(" ");
+  const delta = historial[n - 1] - historial[0];
+  return (
+    <section className="evolucion" title="Evolución del puntaje a medida que corriges el documento">
+      <div className="ev-txt">
+        <span className="ev-t">Evolución</span>
+        <span className="ev-valores">
+          <b style={{ color: colorPuntaje(historial[0]) }}>{historial[0]}%</b>
+          <em>→</em>
+          <b style={{ color: colorPuntaje(historial[n - 1]) }}>{historial[n - 1]}%</b>
+        </span>
+      </div>
+      <svg className="ev-graf" viewBox={`0 0 ${w} ${h}`} aria-hidden>
+        <line x1={pad} x2={w - pad} y1={y(50)} y2={y(50)} className="ev-guia" />
+        <polyline points={puntos} className="ev-linea" />
+        {historial.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={i === n - 1 ? 4 : 3} fill={colorPuntaje(v)} className="ev-punto" />)}
+      </svg>
+      <b className={"delta pop" + (delta < 0 ? " neg" : "")} key={n}>{signo(delta)}</b>
+    </section>
   );
 }
