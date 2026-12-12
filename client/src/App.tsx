@@ -532,10 +532,10 @@ export default function App() {
           ) : (
             <div className="panel-vacio">Los resultados de la auditoría aparecerán aquí.</div>
           )}
-          <div className="disclaimer">Herramienta de apoyo: no reemplaza la revisión de un abogado.</div>
         </aside>
       </main>
       )}
+      <PieDePagina proveedor={proveedor} health={health} totalRequisitos={Object.keys(reqs).length} />
       {doc?.auditoria && <Informe doc={doc} tipo={tipos[doc.tipo] ?? doc.tipo} reqs={reqs} />}
     </div>
   );
@@ -576,5 +576,35 @@ function Pasos({ doc, refinando }: { doc: Documento; refinando: boolean }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+/** Barra de estado al pie de todas las pantallas: IA en uso, aviso legal y créditos. */
+function PieDePagina({ proveedor, health, totalRequisitos }: { proveedor: Proveedor; health: Health | null; totalRequisitos: number }) {
+  const estado = !health
+    ? { ok: null, txt: "Conectando…" }
+    : proveedor === "ollama"
+      ? health.ollama.activo
+        ? health.ollama.modeloListo
+          ? { ok: true, txt: "Ollama conectado", modelo: health.ollama.modelo }
+          : { ok: false, txt: `Falta el modelo ${health.ollama.modelo}` }
+        : { ok: false, txt: "Ollama no responde" }
+      : health.claude.disponible
+        ? { ok: true, txt: "Claude conectado", modelo: health.claude.modelo }
+        : { ok: false, txt: "Claude sin API key" };
+  return (
+    <footer className="pie" role="contentinfo">
+      <span className="pie-estado" title={proveedor === "ollama" ? "IA local: los documentos no salen del computador" : "API de Anthropic"}>
+        <i className={estado.ok === null ? "esperando" : estado.ok ? "ok" : "mal"} />
+        {estado.txt}
+        {"modelo" in estado && <span className="pie-modelo">· {estado.modelo}</span>}
+      </span>
+      <span className="pie-aviso">Herramienta de apoyo: no reemplaza la revisión de un abogado.</span>
+      <span className="pie-der">
+        <span title="Base de conocimiento: data/requisitos.json">Ley 19.628 · Ley 21.719 · {totalRequisitos || "—"} requisitos</span>
+        <span className="pie-sep" aria-hidden>·</span>
+        <span>Equipo <b>Ctrl V</b> · HackaConce</span>
+      </span>
+    </footer>
   );
 }
