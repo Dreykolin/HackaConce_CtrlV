@@ -522,7 +522,7 @@ export default function App() {
                 {ordenados.map((r, i) => {
                   const q = reqs[r.requisito_id];
                   const falla = r.estado === "no_cumple" || r.estado === "parcial";
-                  const abierto = falla || activo === r.requisito_id;
+                  const abierto = falla;
                   const nivel = q ? { alta: 3, media: 2, baja: 1 }[q.gravedad] : 0;
                   return (
                     <li key={r.requisito_id} id={`c-${r.requisito_id}`}
@@ -544,35 +544,15 @@ export default function App() {
                             </span>
                           )}
                         </div>
-                        {abierto && (
-                          <>
-                            <p className="item-exp">{r.explicacion}</p>
-                            {r.evidencias.length > 0 ? (
-                              r.evidencias.slice(0, 2).map((ev, j) => (
-                                <button key={j} className={`cita c-${r.estado}`} onClick={(e) => { e.stopPropagation(); irA(r.requisito_id); }} title="Ver en el documento">
-                                  <span>{ev}</span>
-                                </button>
-                              ))
-                            ) : (
-                              falla && <div className="ausente">⊘ No aparece en el documento</div>
-                            )}
-                            {r.sugerencia && (
-                              <div className="propuesta">
-                                <div className="prop-t"><Icono nombre="destello" tam={13} /> Propuesta de redacción</div>
-                                <p>{r.sugerencia}</p>
-                                <div className="prop-btns">
-                                  {falla && (
-                                    <button className="primary" disabled={ocupado || editando || !!refino} onClick={(e) => { e.stopPropagation(); aplicar(r); }}>
-                                      {aplicando === r.requisito_id ? "Aplicando…" : r.accion === "reemplazar" ? "Reemplazar cláusula" : "Agregar al documento"}
-                                    </button>
-                                  )}
-                                  <button className="ghost" onClick={(e) => { e.stopPropagation(); navigator.clipboard.writeText(r.sugerencia); }}>Copiar</button>
-                                </div>
-                              </div>
-                            )}
-                          </>
+                        {falla && <p className="item-res">{r.explicacion}</p>}
+                        {falla && (
+                          <span className="item-pistas">
+                            {r.evidencias.length > 0 ? <span>{r.evidencias.length} cita{r.evidencias.length === 1 ? "" : "s"}</span> : <span className="sin-texto">no aparece en el texto</span>}
+                            {r.sugerencia && <span className="con-prop"><Icono nombre="destello" tam={11} /> propuesta lista</span>}
+                          </span>
                         )}
                       </div>
+                      <span className="item-chev" aria-hidden>›</span>
                     </li>
                   );
                 })}

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { DocMeta, Requisito } from "./api";
 
 /** Quita el prefijo del tipo ("Política de privacidad — Tienda X" → "Tienda X"). */
@@ -124,6 +124,8 @@ export function PortadaTipo(props: {
   const [drag, setDrag] = useState(false);
   const prom = promedio(props.docs);
   const temas = [...new Set(props.reqs.map((r) => r.tema))];
+  const [verLey, setVerLey] = useState(false);
+  const porGravedad = (g: Requisito["gravedad"]) => props.reqs.filter((r) => r.gravedad === g).length;
 
   return (
     <div className="portada" style={{ ["--c1" as string]: info.c1, ["--c2" as string]: info.c2 }}>
@@ -188,18 +190,89 @@ export function PortadaTipo(props: {
           )}
         </section>
 
-        <aside className="portada-ley">
-          <h3>Qué revisamos</h3>
-          <div className="temas">{temas.map((t) => <span key={t}>{t}</span>)}</div>
-          <ul>
-            {props.reqs.map((r) => (
-              <li key={r.id}>
-                <span className={`g-dot g-${r.gravedad}`} title={`gravedad ${r.gravedad}`} />
-                <div><b>{r.titulo}</b><small>{r.articulo}</small></div>
+        {/* Módulo compacto: el detalle se abre al apretarlo */}
+        <button className="modulo-ley" onClick={() => setVerLey(true)}>
+          <span className="ml-t">Qué revisamos</span>
+          <span className="ml-num"><b>{props.reqs.length}</b> requisitos <em>en {temas.length} temas</em></span>
+          <span className="ml-barra" aria-hidden>
+            {(["alta", "media", "baja"] as const).map((g) => porGravedad(g) > 0 && <i key={g} className={`mlb-${g}`} style={{ flex: porGravedad(g) }} />)}
+          </span>
+          <span className="ml-leyenda">
+            {(["alta", "media", "baja"] as const).map((g) => porGravedad(g) > 0 && (
+              <span key={g}><i className={`g-dot g-${g}`} />{porGravedad(g)} {g === "alta" ? "graves" : g === "media" ? "medias" : "leves"}</span>
+            ))}
+          </span>
+          <span className="ml-cta">Ver qué exige la ley <span aria-hidden>→</span></span>
+        </button>
+      </div>
+      {verLey && <QueRevisamos label={props.label} reqs={props.reqs} temas={temas} onCerrar={() => setVerLey(false)} />}
+    </div>
+  );
+}
+
+/** Vista centrada: temas como pestañas y requisitos que se despliegan al hacer clic. */
+function QueRevisamos({ label, reqs, temas, onCerrar }: { label: string; reqs: Requisito[]; temas: string[]; onCerrar: () => void }) {
+  const [tema, setTema] = useState(temas[0]);
+  const [abierto, setAbierto] = useState<string | null>(null);
+  const cerrarRef = useRef<HTMLButtonElement>(null);
+  const cerrar = useRef(onCerrar);
+  cerrar.current = onCerrar;
+  useEffect(() => { cerrarRef.current?.focus(); }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && cerrar.current();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const delTema = reqs.filter((r) => r.tema === tema);
+
+  return (
+    <div className="detalle-fondo" onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}>
+      <div className="detalle qr" role="dialog" aria-modal="true" aria-labelledby="qr-titulo">
+        <header className="det-head">
+          <div className="det-titulos">
+            <span className="det-estado qr-sub">Qué revisamos</span>
+            <h2 id="qr-titulo">{label}</h2>
+            <p className="qr-intro">{reqs.length} requisitos de la Ley 19.628 modificada por la Ley 21.719, agrupados en {temas.length} temas. Elige un tema y abre un requisito para ver qué exige.</p>
+          </div>
+          <div className="det-nav">
+            <button ref={cerrarRef} className="ghost det-cerrar" onClick={onCerrar} title="Cerrar (Esc)" aria-label="Cerrar">×</button>
+          </div>
+        </header>
+        <div className="qr-cuerpo">
+          <nav className="qr-temas" role="tablist" aria-label="Temas">
+            {temas.map((t) => {
+              const n = reqs.filter((r) => r.tema === t);
+              const graves = n.filter((r) => r.gravedad === "alta").length;
+              return (
+                <button key={t} role="tab" aria-selected={t === tema} className={t === tema ? "on" : ""} onClick={() => { setTema(t); setAbierto(null); }}>
+                  <span>{t}</span>
+                  <small>{n.length}{graves ? <i className="g-dot g-alta" title={`${graves} de gravedad alta`} /> : null}</small>
+                </button>
+              );
+            })}
+          </nav>
+          <ul className="qr-lista" role="tabpanel">
+            {delTema.map((r) => (
+              <li key={r.id} className={abierto === r.id ? "abierto" : ""}>
+                <button className="qr-req" aria-expanded={abierto === r.id} onClick={() => setAbierto(abierto === r.id ? null : r.id)}>
+                  <i className={`g-dot g-${r.gravedad}`} title={`gravedad ${r.gravedad}`} />
+                  <span className="qr-req-t">{r.titulo}</span>
+                  <span className="qr-art">{r.articulo}</span>
+                  <span className="qr-chev" aria-hidden>›</span>
+                </button>
+                {abierto === r.id && (
+                  <div className="qr-det">
+                    <h4>Qué exige la ley</h4>
+                    <p>{r.obligacion}</p>
+                    <h4>Qué buscamos en tu documento</h4>
+                    <p>{r.que_buscar}</p>
+                    <span className={`qr-grav g-${r.gravedad}`}>Gravedad {r.gravedad}</span>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
-        </aside>
+        </div>
       </div>
     </div>
   );
