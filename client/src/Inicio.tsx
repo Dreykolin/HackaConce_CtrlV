@@ -35,9 +35,9 @@ export function Icono({ nombre, tam = 24 }: { nombre: string; tam?: number }) {
 /** Identidad visual de cada tipo de documento (color, ícono y descripción). */
 export const TIPO_INFO: Record<string, { icono: string; c1: string; c2: string; corto: string; desc: string }> = {
   politica_privacidad: { icono: "escudo", c1: "#5b6cf0", c2: "#3d48c4", corto: "Privacidad", desc: "Lo que tu empresa publica sobre cómo trata los datos de sus clientes." },
-  contrato_proveedor: { icono: "enlace", c1: "#22a58a", c2: "#127a64", corto: "Proveedores", desc: "Contratos con quienes tratan datos por cuenta tuya: nube, despacho, software." },
+  contrato_proveedor: { icono: "enlace", c1: "#f28b6c", c2: "#b5502f", corto: "Proveedores", desc: "Contratos con quienes tratan datos por cuenta tuya: nube, despacho, software." },
   consentimiento: { icono: "casilla", c1: "#e0677f", c2: "#b8405c", corto: "Consentimiento", desc: "Formularios y fichas donde las personas autorizan el uso de sus datos." },
-  laboral: { icono: "maletin", c1: "#f0a23b", c2: "#a8650d", corto: "Laboral", desc: "Contratos de trabajo y reglamento interno: datos de tus trabajadores." },
+  laboral: { icono: "maletin", c1: "#9a86e6", c2: "#5c47b5", corto: "Laboral", desc: "Contratos de trabajo y reglamento interno: datos de tus trabajadores." },
 };
 const INFO_DEFECTO = { icono: "documento", c1: "#8a8db0", c2: "#4b4e78", corto: "Documento", desc: "" };
 export const infoTipo = (t: string) => TIPO_INFO[t] ?? INFO_DEFECTO;
