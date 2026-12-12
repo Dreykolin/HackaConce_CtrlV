@@ -309,33 +309,32 @@ export default function App() {
       ) : (
       <main>
         {/* ---------- Gestor de documentos ---------- */}
-        <nav className="sidebar">
+        <nav
+          className={"sidebar" + (arrastrando ? " drag" : "")}
+          onDragOver={(e) => { e.preventDefault(); setArrastrando(true); }}
+          onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setArrastrando(false); }}
+          onDrop={(e) => { e.preventDefault(); setArrastrando(false); const f = e.dataTransfer.files?.[0]; if (f) subir(f, doc.tipo); }}
+        >
           <button className="volver" disabled={ocupado} onClick={() => cerrarDoc(doc.tipo)}>
             ← <span className="volver-ico" style={{ color: infoTipo(doc.tipo).c1 }}><Icono nombre={infoTipo(doc.tipo).icono} tam={16} /></span> {infoTipo(doc.tipo).corto}
           </button>
-          <div
-            className={"dropzone" + (arrastrando ? " drag" : "")}
-            onDragOver={(e) => { e.preventDefault(); setArrastrando(true); }}
-            onDragLeave={() => setArrastrando(false)}
-            onDrop={(e) => { e.preventDefault(); setArrastrando(false); const f = e.dataTransfer.files?.[0]; if (f) subir(f, doc.tipo); }}
-          >
-            <div className="dz-icon">⬆</div>
-            <div className="dz-txt">Arrastra un archivo o <button className="link" onClick={() => fileRef.current?.click()}>búscalo</button></div>
-            <div className="dz-sub">TXT, MD o DOCX</div>
-            <div className="dz-sub">Se agregará como: {tipos[doc.tipo]}</div>
-            <input ref={fileRef} type="file" accept=".txt,.md,.docx" hidden onChange={(e) => e.target.files?.[0] && subir(e.target.files[0], doc.tipo)} />
-          </div>
-
           <div className="side-head">
             <h3>{infoTipo(doc.tipo).corto} <span>{docs.filter((d) => d.tipo === doc.tipo).length}</span></h3>
           </div>
+          <button className="agregar" onClick={() => fileRef.current?.click()}
+            title={`Agregar ${(tipos[doc.tipo] ?? "documento").toLowerCase()} (TXT, MD o DOCX). También puedes arrastrar el archivo aquí.`}
+            aria-label="Agregar documento">
+            +
+          </button>
+          <input ref={fileRef} type="file" accept=".txt,.md,.docx" hidden onChange={(e) => e.target.files?.[0] && subir(e.target.files[0], doc.tipo)} />
+          {arrastrando && <div className="soltar">Suelta el archivo para agregarlo</div>}
           <ul className="docs">
             {docs.filter((d) => d.tipo === doc.tipo).map((d) => (
               <li key={d.id} className={doc?.id === d.id ? "sel" : ""} onClick={() => abrir(d.id)}>
                 <div className="doc-ico" aria-hidden>{d.formato === "docx" ? "W" : "≡"}</div>
                 <div className="doc-info">
-                  <div className="dn">{d.nombre}</div>
-                  <div className="dm">{tipos[d.tipo] ?? d.tipo}</div>
+                  <div className="dn" title={d.nombre}>{nombreCorto(d.nombre)}</div>
+                  <div className="dm">{d.formato.toUpperCase()} · {d.palabras} palabras</div>
                 </div>
                 {d.auditado ? (
                   <span className="pill" style={{ background: colorPuntaje(d.puntaje) }}>{d.puntaje ?? "—"}%</span>
@@ -607,4 +606,10 @@ function PieDePagina({ proveedor, health, totalRequisitos }: { proveedor: Provee
       </span>
     </footer>
   );
+}
+
+/** Quita el prefijo del tipo ("Política de privacidad — Tienda X" → "Tienda X") cuando la lista ya está filtrada por tipo. */
+export function nombreCorto(nombre: string) {
+  const i = nombre.indexOf(" — ");
+  return i > 0 && i < 60 ? nombre.slice(i + 3) : nombre;
 }

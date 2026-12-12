@@ -1,6 +1,9 @@
 import { useRef, useState } from "react";
 import type { DocMeta, Requisito } from "./api";
 
+/** Quita el prefijo del tipo ("Política de privacidad — Tienda X" → "Tienda X"). */
+const nombreCorto = (n: string) => { const i = n.indexOf(" — "); return i > 0 && i < 60 ? n.slice(i + 3) : n; };
+
 /** Íconos de línea simples (24×24), dibujados para esta app. */
 const TRAZOS: Record<string, JSX.Element> = {
   escudo: <><path d="M12 3l7 3v5c0 4.4-2.9 8-7 10-4.1-2-7-5.6-7-10V6l7-3z" /><path d="M9 12l2 2 4-4" /></>,
@@ -155,7 +158,7 @@ export function PortadaTipo(props: {
                   <span className="tile-fmt">{d.formato.toUpperCase()}</span>
                   <button className="x" title="Eliminar" onClick={(e) => { e.stopPropagation(); props.onEliminar(d); }}>×</button>
                 </div>
-                <b className="tile-nombre">{d.nombre}</b>
+                <b className="tile-nombre" title={d.nombre}>{nombreCorto(d.nombre)}</b>
                 <div className="tile-pie">
                   <small>{d.palabras} palabras</small>
                   {d.auditado ? (
