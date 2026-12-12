@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type DocMeta, type Documento, type Estado, type Health, type Proveedor, type Requisito, type Resultado } from "./api";
 import { Visor } from "./Visor";
+import { Refinador, type PropuestaUI } from "./Refinador";
 
 const ESTADO: Record<Estado, { label: string; orden: number }> = {
   no_cumple: { label: "No cumple", orden: 0 },
@@ -33,6 +34,14 @@ export default function App() {
   const setProveedor = (p: Proveedor) => { setProveedorState(p); localStorage.setItem("proveedor", p); };
   const fileRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController>();
+  const [aplicando, setAplicando] = useState<string | null>(null);
+  const [recien, setRecien] = useState<string | null>(null);
+  const [editando, setEditando] = useState(false);
+  const [borrador, setBorrador] = useState("");
+  const [refino, setRefino] = useState<PropuestaUI[] | null>(null);
+  const [refProg, setRefProg] = useState<{ hechos: number; total: number } | null>(null);
+  const [refAplicando, setRefAplicando] = useState(false);
+  const ocupado = !!progreso || !!aplicando || !!refProg || refAplicando;
 
   const refrescar = () => api.listar().then(setDocs);
 
@@ -53,6 +62,10 @@ export default function App() {
     setError(null);
     setActivo(null);
     setFiltro("todos");
+    setEditando(false);
+    setRecien(null);
+    setRefino(null);
+    setRefProg(null);
     const d = await api.obtener(id);
     setDoc(d);
     setResultados(d.auditoria?.resultados ?? []);
@@ -105,6 +118,93 @@ export default function App() {
     if (!ac.signal.aborted) setProgreso(null);
   }
 
+  /** Aplica la sugerencia, re-evalúa solo ese requisito y muestra dónde quedó el texto nuevo. */
+  async function aplicar(r: Resultado) {
+    if (!doc) return;
+    setAplicando(r.requisito_id);
+    setError(null);
+    try {
+      const { documento, insertado } = await api.aplicar(doc.id, r.requisito_id, proveedor);
+      setDoc(documento);
+      setResultados(documento.auditoria?.resultados ?? []);
+      setRecien(insertado);
+      refrescar();
+      setTimeout(() => document.querySelector(".doc-text mark.m-nuevo")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+      setTimeout(() => setRecien((x) => (x === insertado ? null : x)), 6000);
+    } catch (e: any) {
+      setError(e.message);
+    }
+    setAplicando(null);
+  }
+
+  /** Fase 2: pide propuestas de reescritura por párrafo (llegan en streaming). */
+  async function refinar() {
+    if (!doc) return;
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
+    setError(null);
+    setRefino([]);
+    setRefProg({ hechos: 0, total: 0 });
+    try {
+      await api.refinar(doc.id, proveedor, (e) => {
+        if (e.tipo === "inicio") setRefProg({ hechos: 0, total: e.total });
+        if (e.tipo === "sin_cambios") setRefProg({ hechos: e.hechos, total: e.total });
+        if (e.tipo === "propuesta") {
+          setRefProg({ hechos: e.hechos, total: e.total });
+          setRefino((ps) => [...(ps ?? []), { ...e.propuesta, decision: "pendiente", editado: e.propuesta.propuesto }]);
+        }
+        if (e.tipo === "error") setError(e.mensaje);
+      }, ac.signal);
+    } catch (e: any) {
+      if (!ac.signal.aborted) setError(e.message);
+    }
+    if (!ac.signal.aborted) setRefProg(null);
+  }
+
+  function cancelarRefino() {
+    abortRef.current?.abort();
+    setRefino(null);
+    setRefProg(null);
+  }
+
+  /** Aplica las propuestas aceptadas al texto, lo guarda y vuelve a auditar. */
+  async function aplicarRefino() {
+    if (!doc || !refino) return;
+    setRefAplicando(true);
+    let texto = doc.texto;
+    const omitidas: string[] = [];
+    for (const p of refino.filter((x) => x.decision === "aceptada")) {
+      const nuevo = p.editado.trim();
+      if (p.tipo === "faltantes") texto = `${texto.trimEnd()}\n\n${nuevo}`;
+      else if (texto.includes(p.original)) texto = texto.replace(p.original, () => nuevo);
+      else omitidas.push(p.id);
+    }
+    try {
+      const d = await api.guardarTexto(doc.id, texto);
+      setDoc(d);
+      setRefino(null);
+      if (omitidas.length) setError(`${omitidas.length} propuesta(s) no se aplicaron porque el párrafo original ya no estaba en el texto.`);
+      setRefAplicando(false);
+      await auditar();
+    } catch (e: any) {
+      setError(e.message);
+      setRefAplicando(false);
+    }
+  }
+
+  async function guardarEdicion() {
+    if (!doc) return;
+    try {
+      const d = await api.guardarTexto(doc.id, borrador);
+      setDoc(d);
+      setEditando(false);
+      refrescar();
+    } catch (e: any) {
+      setError(e.message);
+    }
+  }
+
   function irA(rid: string) {
     setActivo(rid);
     document.querySelector(`.doc-text mark[data-rid="${rid}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -131,143 +231,296 @@ export default function App() {
 
   const puntaje = doc?.auditoria && !progreso ? doc.auditoria.puntaje : null;
 
+  const [arrastrando, setArrastrando] = useState(false);
+  const total = resultados.length;
+  const problemas = (conteo.no_cumple ?? 0) + (conteo.parcial ?? 0);
+
   return (
     <div className="app">
-      <header>
-        <h1>Auditor de datos personales <small>para pymes · Ley 19.628 modificada por la Ley 21.719 · exigible desde el 15-10-2027</small></h1>
-        <span className="sp" />
+      <header className="topbar">
+        <div className="brand">
+          <div className="logo" aria-hidden>§</div>
+          <div>
+            <h1>Auditor de Datos Personales</h1>
+            <p>Ley 19.628 modificada por la Ley 21.719 · exigible desde el 15-10-2027</p>
+          </div>
+        </div>
         <div className="switch" role="radiogroup" aria-label="Proveedor de IA">
           <button role="radio" aria-checked={proveedor === "ollama"} className={proveedor === "ollama" ? "on" : ""}
-            disabled={!!progreso} onClick={() => setProveedor("ollama")} title={health ? `Modelo local: ${health.ollama.modelo}` : ""}>
-            🔒 Local (Ollama)
+            disabled={ocupado} onClick={() => setProveedor("ollama")} title={health ? `Modelo local: ${health.ollama.modelo}` : ""}>
+            <span className="dot local" /> Local
           </button>
           <button role="radio" aria-checked={proveedor === "claude"} className={proveedor === "claude" ? "on" : ""}
-            disabled={!!progreso || !health?.claude.disponible} onClick={() => setProveedor("claude")}
+            disabled={ocupado || !health?.claude.disponible} onClick={() => setProveedor("claude")}
             title={health?.claude.disponible ? `Modelo: ${health.claude.modelo}` : "Falta ANTHROPIC_API_KEY en backend/.env"}>
-            ☁️ Claude
+            <span className="dot nube" /> Claude
           </button>
         </div>
       </header>
+
       <div className={"privacidad" + (proveedor === "claude" ? " nube" : "")}>
         {proveedor === "ollama"
-          ? "IA local: los documentos no salen de este computador."
-          : `Claude (${health?.claude.modelo ?? "API de Anthropic"}): el texto del documento se envía a la API de Anthropic para analizarlo. No uses documentos con datos reales de personas sin autorización.`}
+          ? <>🔒 <b>IA local</b> ({health?.ollama.modelo ?? "Ollama"}): los documentos no salen de este computador.</>
+          : <>☁️ <b>Claude</b> ({health?.claude.modelo ?? "API de Anthropic"}): el texto se envía a Anthropic para analizarlo. No uses documentos con datos reales de personas sin autorización.</>}
       </div>
       {aviso && <div className="banner">{aviso}</div>}
       {proveedor === "ollama" && health && !health.ollama.activo && <div className="banner">Ollama no está corriendo. Ábrelo (o ejecuta <code>ollama serve</code>) y recarga.</div>}
       {proveedor === "ollama" && health?.ollama.activo && !health.ollama.modeloListo && <div className="banner">Falta el modelo {health.ollama.modelo}. Ejecuta: <code>npm run modelo</code></div>}
-      {error && <div className="banner err">{error}</div>}
+      {error && <div className="banner err">{error}<button className="cerrar" onClick={() => setError(null)}>×</button></div>}
 
       <main>
         {/* ---------- Gestor de documentos ---------- */}
-        <nav>
-          <div className="subir">
-            <label>Tipo de documento</label>
-            <select value={tipoSubida} onChange={(e) => setTipoSubida(e.target.value)}>
+        <nav className="sidebar">
+          <div
+            className={"dropzone" + (arrastrando ? " drag" : "")}
+            onDragOver={(e) => { e.preventDefault(); setArrastrando(true); }}
+            onDragLeave={() => setArrastrando(false)}
+            onDrop={(e) => { e.preventDefault(); setArrastrando(false); const f = e.dataTransfer.files?.[0]; if (f) subir(f); }}
+          >
+            <div className="dz-icon">⬆</div>
+            <div className="dz-txt">Arrastra un archivo o <button className="link" onClick={() => fileRef.current?.click()}>búscalo</button></div>
+            <div className="dz-sub">TXT, MD o DOCX</div>
+            <select value={tipoSubida} onChange={(e) => setTipoSubida(e.target.value)} aria-label="Tipo de documento">
               {Object.entries(tipos).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
             <input ref={fileRef} type="file" accept=".txt,.md,.docx" hidden onChange={(e) => e.target.files?.[0] && subir(e.target.files[0])} />
-            <button className="primary" onClick={() => fileRef.current?.click()}>Subir documento (TXT, MD, DOCX)</button>
-            <button onClick={() => api.ejemplos().then(refrescar)}>Cargar documentos de ejemplo</button>
           </div>
-          <h3>Documentos</h3>
+
+          <div className="side-head">
+            <h3>Documentos <span>{docs.length}</span></h3>
+            <button className="link" onClick={() => api.ejemplos().then(refrescar)}>+ Ejemplos</button>
+          </div>
           {docs.length === 0 && <div className="empty">Aún no hay documentos.</div>}
           <ul className="docs">
             {docs.map((d) => (
               <li key={d.id} className={doc?.id === d.id ? "sel" : ""} onClick={() => abrir(d.id)}>
-                <div className="dn">{d.nombre}</div>
-                <div className="dm">
-                  <span>{tipos[d.tipo] ?? d.tipo}</span>
-                  {d.auditado ? (
-                    <b style={{ color: colorPuntaje(d.puntaje) }}>{d.puntaje ?? "—"}%</b>
-                  ) : (
-                    <span className="pend">sin auditar</span>
-                  )}
+                <div className="doc-ico" aria-hidden>{d.formato === "docx" ? "W" : "≡"}</div>
+                <div className="doc-info">
+                  <div className="dn">{d.nombre}</div>
+                  <div className="dm">{tipos[d.tipo] ?? d.tipo}</div>
                 </div>
+                {d.auditado ? (
+                  <span className="pill" style={{ background: colorPuntaje(d.puntaje) }}>{d.puntaje ?? "—"}%</span>
+                ) : (
+                  <span className="pill gris">nuevo</span>
+                )}
                 <button className="x" title="Eliminar" onClick={(e) => { e.stopPropagation(); eliminar(d); }}>×</button>
               </li>
             ))}
           </ul>
         </nav>
 
-        {/* ---------- Visor ---------- */}
+        {/* ---------- Documento ---------- */}
         <section className="visor">
           {doc ? (
             <div className="page">
-              <div className="page-head">
-                <div>
+              <div className="toolbar">
+                <div className="tb-title">
                   <div className="titulo">{doc.nombre}</div>
-                  <div className="sub">{tipos[doc.tipo]} · {doc.formato.toUpperCase()}</div>
+                  <div className="sub">{tipos[doc.tipo]} · {doc.formato.toUpperCase()} · {doc.texto.split(/\s+/).filter(Boolean).length} palabras</div>
                 </div>
-                <button className="primary" disabled={!!progreso} onClick={auditar}>
-                  {progreso ? "Auditando…" : doc.auditoria ? "Volver a auditar" : "Auditar documento"}
-                </button>
+                <div className="acciones">
+                  {editando ? (
+                    <>
+                      <button onClick={() => setEditando(false)}>Cancelar</button>
+                      <button className="primary" onClick={guardarEdicion}>Guardar cambios</button>
+                    </>
+                  ) : (
+                    <>
+                      <button className="ghost" disabled={ocupado || !!refino} onClick={() => { setBorrador(doc.texto); setEditando(true); }}>✏️ Editar</button>
+                      {doc.auditoria && !doc.auditoria.desactualizada && problemas > 0 && (
+                        <button className="refinar" disabled={ocupado || !!refino} onClick={refinar} title="La IA reescribe cada párrafo con falencias; tú aceptas o descartas cada cambio">
+                          ✨ Refinar
+                        </button>
+                      )}
+                      <button className="primary" disabled={ocupado || !!refino} onClick={auditar}>
+                        {progreso ? "Auditando…" : doc.auditoria ? "↻ Re-auditar" : "▶ Auditar"}
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
-              <Visor texto={doc.texto} resultados={resultados} activo={activo} onHover={setActivo} onClick={irATarjeta} />
+              <Pasos doc={doc} refinando={!!refino} />
+              {doc.auditoria?.desactualizada && !editando && !progreso && (
+                <div className="banner adv">Editaste el texto después de auditar: vuelve a auditar para actualizar el puntaje.</div>
+              )}
+              {refino ? (
+                <Refinador
+                  propuestas={refino}
+                  progreso={refProg}
+                  reqs={reqs}
+                  aplicando={refAplicando}
+                  onCambiar={(id, c) => setRefino((ps) => ps && ps.map((p) => (p.id === id ? { ...p, ...c } : p)))}
+                  onAceptarTodo={() => setRefino((ps) => ps && ps.map((p) => (p.decision === "pendiente" ? { ...p, decision: "aceptada" } : p)))}
+                  onAplicar={aplicarRefino}
+                  onCancelar={cancelarRefino}
+                />
+              ) : editando ? (
+                <textarea className="editor" value={borrador} onChange={(e) => setBorrador(e.target.value)} spellCheck={false} />
+              ) : (
+                <>
+                  {resultados.length > 0 && (
+                    <div className="leyenda">
+                      <span><i className="l-no" />No cumple</span>
+                      <span><i className="l-par" />Parcial</span>
+                      <span><i className="l-ok" />Cumple</span>
+                      <span className="hint">Pasa el mouse o haz clic en una marca para ver la falencia</span>
+                    </div>
+                  )}
+                  <Visor texto={doc.texto} resultados={resultados} activo={activo} resaltado={recien} onHover={setActivo} onClick={irATarjeta} />
+                </>
+              )}
             </div>
           ) : (
-            <div className="vacio">Selecciona o sube un documento para auditarlo.</div>
+            <div className="hero">
+              <div className="logo grande" aria-hidden>§</div>
+              <h2>Revisa tus documentos frente a la nueva ley de datos personales</h2>
+              <p>Pensado para pymes: detecta falencias, explica por qué importan y propone una redacción que cumpla.</p>
+              <ol className="steps">
+                <li><b>1. Sube</b><span>tu política de privacidad, contrato con proveedor, formulario o reglamento interno.</span></li>
+                <li><b>2. Audita</b><span>contra {Object.keys(reqs).length || "los"} requisitos de la ley, con el artículo de cada uno.</span></li>
+                <li><b>3. Refina</b><span>párrafo por párrafo: la IA propone, tú decides.</span></li>
+              </ol>
+              <button className="primary" onClick={() => api.ejemplos().then(refrescar)}>Cargar documentos de ejemplo</button>
+            </div>
           )}
         </section>
 
-        {/* ---------- Panel de falencias ---------- */}
-        <aside>
-          {doc && (
+        {/* ---------- Resultados ---------- */}
+        <aside className="panel">
+          {doc ? (
             <>
               <div className="score">
-                <div className="num" style={{ color: colorPuntaje(puntaje) }}>{puntaje === null ? "—" : `${puntaje}%`}</div>
-                <div className="slabel">
-                  cumplimiento estimado
-                  <small>{doc.auditoria && !progreso ? `${doc.auditoria.resultados.length} requisitos · ${(doc.auditoria.duracion_ms / 1000).toFixed(0)} s · ${doc.auditoria.modelo}` : "sin auditar"}</small>
+                <Anillo valor={puntaje} />
+                <div className="score-info">
+                  <div className="score-t">Cumplimiento estimado</div>
+                  {progreso ? (
+                    <>
+                      <div className="bar"><i style={{ width: progreso.total ? `${(100 * progreso.hechos) / progreso.total}%` : "5%" }} /></div>
+                      <small>Revisando requisitos {progreso.hechos}/{progreso.total || "…"}</small>
+                    </>
+                  ) : doc.auditoria ? (
+                    <>
+                      <div className="mini-barras">
+                        {(["no_cumple", "parcial", "cumple"] as Estado[]).map((k) => (
+                          <i key={k} className={`mb-${k}`} style={{ flex: conteo[k] ?? 0 }} title={`${ESTADO[k].label}: ${conteo[k] ?? 0}`} />
+                        ))}
+                      </div>
+                      <small>{total} requisitos · {(doc.auditoria.duracion_ms / 1000).toFixed(0)} s · {doc.auditoria.modelo}</small>
+                    </>
+                  ) : (
+                    <small>Aún no auditado. Presiona <b>▶ Auditar</b>.</small>
+                  )}
                 </div>
               </div>
-              {doc.auditoria?.advertencia && !progreso && <div className="banner adv">{doc.auditoria.advertencia}</div>}
-              {progreso && (
-                <div className="prog">
-                  <div className="bar"><i style={{ width: progreso.total ? `${(100 * progreso.hechos) / progreso.total}%` : "5%" }} /></div>
-                  <span>Revisando requisitos {progreso.hechos}/{progreso.total || "…"}</span>
+
+              {!progreso && (doc.auditoria?.historial?.length ?? 0) > 1 && (
+                <div className="historial" title="Evolución del puntaje a medida que corriges el documento">
+                  <span className="h-t">Evolución</span>
+                  {doc.auditoria!.historial!.map((p, i) => (
+                    <span key={i} style={{ color: colorPuntaje(p) }}>{i > 0 && <em>→</em>}{p}%</span>
+                  ))}
+                  <b className="delta">{signo(doc.auditoria!.historial!.at(-1)! - doc.auditoria!.historial![0])}</b>
                 </div>
               )}
+              {doc.auditoria?.advertencia && !progreso && <div className="banner adv">{doc.auditoria.advertencia}</div>}
+
               {resultados.length > 0 && (
                 <div className="chips">
-                  <button className={filtro === "todos" ? "on" : ""} onClick={() => setFiltro("todos")}>Todos {resultados.length}</button>
+                  <button className={filtro === "todos" ? "on" : ""} onClick={() => setFiltro("todos")}>Todos <b>{total}</b></button>
                   {(Object.keys(ESTADO) as Estado[]).filter((k) => conteo[k]).map((k) => (
-                    <button key={k} className={`c-${k}` + (filtro === k ? " on" : "")} onClick={() => setFiltro(k)}>{ESTADO[k].label} {conteo[k]}</button>
+                    <button key={k} className={`c-${k}` + (filtro === k ? " on" : "")} onClick={() => setFiltro(k)}>{ESTADO[k].label} <b>{conteo[k]}</b></button>
                   ))}
                 </div>
               )}
+
               {ordenados.map((r) => {
                 const q = reqs[r.requisito_id];
+                const falla = r.estado === "no_cumple" || r.estado === "parcial";
                 return (
-                  <div key={r.requisito_id} id={`c-${r.requisito_id}`} className={`card e-${r.estado}` + (activo === r.requisito_id ? " activo" : "")}
+                  <div key={r.requisito_id} id={`c-${r.requisito_id}`}
+                    className={`card e-${r.estado}` + (activo === r.requisito_id ? " activo" : "") + (falla ? "" : " compacta")}
                     onMouseEnter={() => setActivo(r.requisito_id)} onMouseLeave={() => setActivo(null)}>
-                    <div className="top">
+                    <div className="card-h">
                       <span className={`badge b-${r.estado}`}>{ESTADO[r.estado].label}</span>
-                      {q && <span className="tag">gravedad {q.gravedad}</span>}
-                      {q && <span className="tag art" title={q.verificar ? "Referencia pendiente de verificación legal" : ""}>{q.articulo}{q.verificar ? " ⚠" : ""}</span>}
+                      <div className="rt">{q?.titulo ?? r.requisito_id}</div>
                     </div>
-                    <div className="rt">{q?.titulo ?? r.requisito_id}</div>
-                    <p>{r.explicacion}</p>
-                    {r.evidencias.length > 0 ? (
-                      r.evidencias.map((ev, i) => <q key={i} onClick={() => irA(r.requisito_id)}>{ev}</q>)
-                    ) : (
-                      (r.estado === "no_cumple" || r.estado === "parcial") && <div className="ausente">No se encontró en el documento</div>
-                    )}
-                    {r.sugerencia && (
-                      <div className="sug">
-                        <div>Redacción sugerida:</div>
-                        <span>{r.sugerencia}</span>
-                        <button onClick={() => navigator.clipboard.writeText(r.sugerencia)}>Copiar</button>
-                      </div>
-                    )}
+                    <div className="meta">
+                      {q && <span title={q.obligacion}>{q.articulo}{q.verificar ? " ⚠" : ""}</span>}
+                      {q && falla && <span className={`grav g-${q.gravedad}`}>gravedad {q.gravedad}</span>}
+                    </div>
+                    {falla || activo === r.requisito_id ? (
+                      <>
+                        <p>{r.explicacion}</p>
+                        {r.evidencias.length > 0 ? (
+                          r.evidencias.slice(0, 2).map((ev, i) => <q key={i} onClick={() => irA(r.requisito_id)} title="Ver en el documento">{ev}</q>)
+                        ) : (
+                          falla && <div className="ausente">⊘ No aparece en el documento</div>
+                        )}
+                        {r.sugerencia && (
+                          <div className="sug">
+                            <div className="sug-t">Redacción sugerida</div>
+                            <span>{r.sugerencia}</span>
+                            <div className="sug-acc">
+                              {falla && (
+                                <button className="primary" disabled={ocupado || editando || !!refino} onClick={() => aplicar(r)}>
+                                  {aplicando === r.requisito_id ? "Aplicando…" : r.accion === "reemplazar" ? "Reemplazar cláusula" : "Agregar al documento"}
+                                </button>
+                              )}
+                              <button onClick={() => navigator.clipboard.writeText(r.sugerencia)}>Copiar</button>
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    ) : null}
                   </div>
                 );
               })}
             </>
+          ) : (
+            <div className="panel-vacio">Los resultados de la auditoría aparecerán aquí.</div>
           )}
-          <div className="disclaimer">Herramienta de apoyo: no reemplaza la revisión de un abogado. Las referencias con ⚠ están pendientes de verificación.</div>
+          <div className="disclaimer">Herramienta de apoyo: no reemplaza la revisión de un abogado.</div>
         </aside>
       </main>
     </div>
+  );
+}
+
+const signo = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+
+/** Indicador circular del puntaje. */
+function Anillo({ valor }: { valor: number | null }) {
+  const r = 30, c = 2 * Math.PI * r;
+  const pct = valor ?? 0;
+  return (
+    <svg className="anillo" viewBox="0 0 76 76" role="img" aria-label={valor === null ? "Sin puntaje" : `${valor}% de cumplimiento`}>
+      <circle cx="38" cy="38" r={r} className="anillo-bg" />
+      {valor !== null && (
+        <circle cx="38" cy="38" r={r} className="anillo-fg" stroke={colorPuntaje(valor)}
+          strokeDasharray={`${(pct / 100) * c} ${c}`} transform="rotate(-90 38 38)" />
+      )}
+      <text x="38" y="43" textAnchor="middle" fill={colorPuntaje(valor)}>{valor === null ? "—" : `${valor}%`}</text>
+    </svg>
+  );
+}
+
+/** Indicador del flujo: Auditar → Refinar → Re-auditar. */
+function Pasos({ doc, refinando }: { doc: Documento; refinando: boolean }) {
+  const auditado = !!doc.auditoria;
+  const refinado = (doc.auditoria?.historial?.length ?? 0) > 1;
+  const pasos = [
+    { t: "Auditar", hecho: auditado, actual: !auditado },
+    { t: "Refinar", hecho: refinado, actual: auditado && (refinando || !refinado) },
+    { t: "Re-auditar", hecho: refinado && !doc.auditoria?.desactualizada, actual: !!doc.auditoria?.desactualizada },
+  ];
+  return (
+    <ol className="pasos">
+      {pasos.map((p, i) => (
+        <li key={p.t} className={(p.hecho ? "hecho" : "") + (p.actual && !p.hecho ? " actual" : "")}>
+          <span>{p.hecho ? "✓" : i + 1}</span>{p.t}
+        </li>
+      ))}
+    </ol>
   );
 }

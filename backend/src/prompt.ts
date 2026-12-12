@@ -21,7 +21,11 @@ REGLAS ESTRICTAS
 - "evidencias": citas LITERALES del documento, copiadas carácter por carácter, de 3 a 25 palabras cada una. Si el documento tiene CUALQUIER cláusula relacionada con el requisito (que lo cumpla, lo cumpla a medias o lo contradiga), DEBES citarla. Solo deja la lista vacía si el documento no dice absolutamente nada sobre el tema. Nunca cites texto que no esté en el documento.
 - "cumple" exige que el documento diga EXPLÍCITAMENTE lo que pide el requisito. Si no lo dice, no supongas que cumple.
 - "explicacion": 1 o 2 frases para el dueño de una pyme, sin jerga innecesaria, que justifiquen el estado.
-- "sugerencia": redacción concreta que podría agregarse o reemplazarse en el documento para cumplir. Si cumple, cadena vacía.
+- "sugerencia": SOLO el texto final, listo para pegar en el documento, que haga cumplir el requisito. No antepongas instrucciones ni etiquetas como "Agregar:", "Reemplazar por:" o "Sugerencia:". Para datos que la empresa debe completar usa corchetes, por ejemplo [RUT de la empresa]. Si cumple, cadena vacía.
+- "accion": cómo se aplica la sugerencia.
+  · "reemplazar": la sugerencia sustituye a la PRIMERA evidencia (una cláusula contraria o incompleta). Debe leerse bien en ese lugar del documento, como reemplazo completo de esa frase, sin repetir texto que está fuera de la evidencia (títulos, frases vecinas).
+  · "agregar": la sugerencia es un texto nuevo que falta en el documento (por ejemplo, una cláusula omitida). Escríbela como un párrafo completo, con título si corresponde.
+  · "ninguna": cuando el estado es "cumple" o "no_aplica".
 - Devuelve un resultado por cada requisito recibido, con su mismo "requisito_id".
 - Responde SOLO con el JSON pedido.
 
@@ -56,8 +60,9 @@ export function schemaGrupo(ids: string[]) {
             explicacion: { type: "string" },
             estado: { type: "string", enum: ["cumple", "parcial", "no_cumple", "no_aplica"] },
             sugerencia: { type: "string" },
+            accion: { type: "string", enum: ["agregar", "reemplazar", "ninguna"] },
           },
-          required: ["requisito_id", "evidencias", "explicacion", "estado", "sugerencia"],
+          required: ["requisito_id", "evidencias", "explicacion", "estado", "sugerencia", "accion"],
           additionalProperties: false,
         },
       },

@@ -7,9 +7,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as store from "./store.js";
 import { extraerTexto, formatoDe } from "./extract.js";
-import { auditar, cargarRequisitos } from "./auditor.js";
+import { aplicarSugerencia, auditar, calcularPuntaje, cargarRequisitos, reauditar } from "./auditor.js";
 import { CLAUDE_MODEL, ErrorProveedor, OLLAMA_MODEL, OLLAMA_URL, PROVEEDOR_DEFECTO, claudeConfigurado, esProveedor } from "./proveedores.js";
 import { TIPOS_DOCUMENTO, esTipo } from "./tipos.js";
+import { refinar } from "./refinar.js";
 
 const PORT = Number(process.env.PORT ?? 3002);
 const SAMPLES = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "samples");
@@ -42,6 +43,80 @@ app.get("/api/documentos/:id", (req, res) => {
 
 app.delete("/api/documentos/:id", (req, res) => {
   store.eliminar(req.params.id) ? res.json({ ok: true }) : res.status(404).json({ error: "No existe" });
+});
+
+// Edición manual del texto. La auditoría anterior queda marcada como desactualizada.
+app.put("/api/documentos/:id", (req, res) => {
+  const d = store.obtener(req.params.id);
+  if (!d) return res.status(404).json({ error: "No existe" });
+  const texto = req.body?.texto;
+  if (typeof texto !== "string" || !texto.trim()) return res.status(400).json({ error: "El texto no puede quedar vacío" });
+  d.texto = texto.replace(/\r\n?/g, "\n");
+  if (d.auditoria) d.auditoria.desactualizada = true;
+  store.guardar(d);
+  res.json(d);
+});
+
+// Aplica la sugerencia de un requisito, re-evalúa solo ese requisito y actualiza el puntaje.
+app.post("/api/documentos/:id/aplicar/:rid", async (req, res) => {
+  const d = store.obtener(req.params.id);
+  if (!d?.auditoria) return res.status(404).json({ error: "El documento no existe o no está auditado" });
+  const r = d.auditoria.resultados.find((x) => x.requisito_id === req.params.rid);
+  if (!r?.sugerencia) return res.status(400).json({ error: "Este requisito no tiene una sugerencia para aplicar" });
+  const proveedor = req.query.proveedor ?? d.auditoria.proveedor ?? PROVEEDOR_DEFECTO;
+  if (!esProveedor(proveedor)) return res.status(400).json({ error: "Proveedor inválido (ollama o claude)" });
+  if (proveedor === "claude" && !claudeConfigurado()) return res.status(400).json({ error: "Claude no está configurado: falta ANTHROPIC_API_KEY en backend/.env" });
+
+  const ac = new AbortController();
+  res.on("close", () => {
+    if (!res.writableFinished) ac.abort();
+  });
+  const anterior = d.texto;
+  const { texto, insertado } = aplicarSugerencia(d.texto, r);
+  d.texto = texto;
+  try {
+    const [nuevo] = await reauditar(d, proveedor, [r.requisito_id], ac.signal);
+    const a = d.auditoria;
+    a.resultados = a.resultados.map((x) => (x.requisito_id === r.requisito_id && nuevo ? nuevo : x));
+    a.puntaje = calcularPuntaje(a.resultados);
+    if (a.puntaje !== null) a.historial = [...(a.historial ?? []), a.puntaje];
+    store.guardar(d);
+    console.log(`[aplicar] doc=${d.id.slice(0, 8)} req=${r.requisito_id} -> ${nuevo?.estado} puntaje=${a.puntaje}`);
+    res.json({ documento: d, insertado, resultado: nuevo });
+  } catch (e: any) {
+    d.texto = anterior; // si falla la re-evaluación, no se guarda el cambio
+    if (ac.signal.aborted) return;
+    res.status(503).json({ error: e instanceof ErrorProveedor ? e.message : "No se pudo re-evaluar el requisito" });
+  }
+});
+
+// Fase 2 — Refinar: propuestas de reescritura por párrafo + cláusulas faltantes (NDJSON). No modifica el documento.
+app.post("/api/documentos/:id/refinar", async (req, res) => {
+  const d = store.obtener(req.params.id);
+  if (!d?.auditoria) return res.status(404).json({ error: "Primero audita el documento" });
+  const proveedor = req.query.proveedor ?? d.auditoria.proveedor ?? PROVEEDOR_DEFECTO;
+  if (!esProveedor(proveedor)) return res.status(400).json({ error: "Proveedor inválido (ollama o claude)" });
+  if (proveedor === "claude" && !claudeConfigurado()) return res.status(400).json({ error: "Claude no está configurado: falta ANTHROPIC_API_KEY en backend/.env" });
+  const ac = new AbortController();
+  res.on("close", () => {
+    if (!res.writableFinished) ac.abort();
+  });
+  res.setHeader("content-type", "application/x-ndjson; charset=utf-8");
+  res.setHeader("cache-control", "no-cache");
+  const send = (e: unknown) => res.write(JSON.stringify(e) + "\n");
+  const t0 = Date.now();
+  let n = 0;
+  try {
+    for await (const ev of refinar(d, proveedor, ac.signal)) {
+      if (ev.tipo === "propuesta") n++;
+      send(ev);
+    }
+    console.log(`[refinar] doc=${d.id.slice(0, 8)} proveedor=${proveedor} propuestas=${n} ${Date.now() - t0}ms`);
+  } catch (e: any) {
+    if (ac.signal.aborted) return;
+    send({ tipo: "error", mensaje: e instanceof ErrorProveedor ? e.message : "No se pudo refinar el documento" });
+  }
+  res.end();
 });
 
 // Subida de archivo (TXT, MD, DOCX).
@@ -92,10 +167,14 @@ app.post("/api/documentos/:id/auditar", async (req, res) => {
   const send = (e: unknown) => res.write(JSON.stringify(e) + "\n");
   try {
     for await (const ev of auditar(d, proveedor, ac.signal)) {
-      send(ev);
-      if (ev.tipo === "fin") {
+      if (ev.tipo !== "fin") send(ev);
+      else {
+        // Se conserva la evolución del puntaje entre auditorías (por ejemplo, antes y después de refinar).
+        const previo = d.auditoria?.historial ?? [];
+        if (ev.auditoria.puntaje !== null && previo.length) ev.auditoria.historial = [...previo, ev.auditoria.puntaje].slice(-12);
         d.auditoria = ev.auditoria;
         store.guardar(d);
+        send(ev); // se envía después de completar el historial
         // Solo metadatos en el log: nunca el contenido del documento.
         console.log(`[auditar] doc=${d.id.slice(0, 8)} proveedor=${proveedor} tipo=${d.tipo} reqs=${ev.auditoria.resultados.length} puntaje=${ev.auditoria.puntaje} ${ev.auditoria.duracion_ms}ms`);
       }

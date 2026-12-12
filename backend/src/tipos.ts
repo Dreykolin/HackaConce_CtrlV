@@ -31,6 +31,8 @@ export interface Resultado {
   evidencias: string[]; // citas LITERALES del documento
   explicacion: string;
   sugerencia: string;
+  /** Cómo aplicar la sugerencia: reemplazar la primera evidencia o agregar texto nuevo. */
+  accion?: "agregar" | "reemplazar" | "ninguna";
 }
 
 export interface Auditoria {
@@ -38,6 +40,10 @@ export interface Auditoria {
   proveedor?: "ollama" | "claude";
   modelo: string;
   advertencia?: string;
+  /** Puntajes sucesivos a medida que se aplican correcciones (el primero es el de la auditoría completa). */
+  historial?: number[];
+  /** El texto se editó a mano después de auditar: conviene volver a auditar. */
+  desactualizada?: boolean;
   resultados: Resultado[];
   puntaje: number | null; // % de cumplimiento sobre requisitos aplicables
   duracion_ms: number;

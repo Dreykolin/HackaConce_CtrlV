@@ -1,12 +1,15 @@
 import { useMemo } from "react";
 import type { Estado, Resultado } from "./api";
 
-interface Rango { from: number; to: number; rid: string; estado: Estado }
-const PRIORIDAD: Record<string, number> = { no_cumple: 0, parcial: 1, cumple: 2 };
+interface Rango { from: number; to: number; rid: string; estado: Estado | "nuevo" }
+const PRIORIDAD: Record<string, number> = { nuevo: -1, no_cumple: 0, parcial: 1, cumple: 2 };
 
 /** Ubica cada evidencia con indexOf (todas las ocurrencias). Nunca marca texto que no exista. */
-function rangos(texto: string, resultados: Resultado[]): Rango[] {
+function rangos(texto: string, resultados: Resultado[], resaltado?: string | null): Rango[] {
   const cand: Rango[] = [];
+  // El texto recién insertado por una sugerencia se destaca por sobre todo lo demás.
+  const i0 = resaltado ? texto.indexOf(resaltado) : -1;
+  if (resaltado && i0 >= 0) cand.push({ from: i0, to: i0 + resaltado.length, rid: "__nuevo", estado: "nuevo" });
   for (const r of resultados) {
     if (!(r.estado in PRIORIDAD)) continue;
     for (const ev of r.evidencias) {
@@ -28,12 +31,13 @@ export function Visor(props: {
   texto: string;
   resultados: Resultado[];
   activo: string | null;
+  resaltado?: string | null;
   onHover: (rid: string | null) => void;
   onClick: (rid: string) => void;
 }) {
-  const { texto, resultados, activo } = props;
+  const { texto, resultados, activo, resaltado } = props;
   const partes = useMemo(() => {
-    const rs = rangos(texto, resultados);
+    const rs = rangos(texto, resultados, resaltado);
     const out: (string | Rango & { t: string })[] = [];
     let pos = 0;
     for (const r of rs) {
@@ -43,7 +47,7 @@ export function Visor(props: {
     }
     if (pos < texto.length) out.push(texto.slice(pos));
     return out;
-  }, [texto, resultados]);
+  }, [texto, resultados, resaltado]);
 
   return (
     <div className="doc-text">

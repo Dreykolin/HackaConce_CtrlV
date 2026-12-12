@@ -35,6 +35,14 @@ export function ubicarCita(texto: string, cita: string): string | null {
   return m ? m[0] : null;
 }
 
+/** Quita prefijos de instrucción que a veces antepone el modelo ("Agregar:", "Reemplazar la evidencia con:", etc.). */
+export function limpiarSugerencia(s: string): string {
+  let t = s.trim();
+  const prefijo = /^(?:(?:reemplazar|reemplaza|sustituir|agregar|añadir|agrega|sugerencia|redacci[oó]n sugerida|texto sugerido|nueva cl[aá]usula)\b[^:\n]{0,40}:)\s*/i;
+  for (let i = 0; i < 2 && prefijo.test(t); i++) t = t.replace(prefijo, "");
+  return t.replace(/^["“]|["”]$/g, "").trim();
+}
+
 export type Evento =
   | { tipo: "inicio"; total: number }
   | { tipo: "progreso"; hechos: number; total: number; resultados: Resultado[] }
@@ -86,13 +94,10 @@ async function evaluarGrupo(
       estado = "no_cumple";
       explicacion = `El documento no contiene lo que exige el requisito (${req.titulo.toLowerCase()}).`;
     }
-    return {
-      requisito_id: req.id,
-      estado,
-      evidencias,
-      explicacion,
-      sugerencia: estado === "cumple" ? "" : String(b.sugerencia ?? ""),
-    };
+    const sugerencia = estado === "cumple" || estado === "no_aplica" ? "" : limpiarSugerencia(String(b.sugerencia ?? ""));
+    // Solo se puede reemplazar si hay una evidencia real; si no, la sugerencia se agrega como texto nuevo.
+    const accion: Resultado["accion"] = !sugerencia ? "ninguna" : b.accion === "reemplazar" && evidencias.length ? "reemplazar" : "agregar";
+    return { requisito_id: req.id, estado, evidencias, explicacion, sugerencia, accion };
   });
 }
 
@@ -112,16 +117,41 @@ export async function* auditar(doc: Documento, proveedor: Proveedor, signal: Abo
     resultados.push(...rs);
     yield { tipo: "progreso", hechos: resultados.length, total: reqs.length, resultados: rs };
   }
+  const puntaje = calcularPuntaje(resultados);
   const auditoria: Auditoria = {
     fecha: new Date().toISOString(),
     proveedor,
     modelo: modeloDe(proveedor),
     resultados,
-    puntaje: calcularPuntaje(resultados),
+    puntaje,
+    historial: puntaje === null ? [] : [puntaje],
     duracion_ms: Date.now() - t0,
     advertencia: recortar
       ? `El documento es largo: con el modelo local solo se auditaron los primeros ${MAX_CHARS_OLLAMA.toLocaleString("es-CL")} caracteres. Usa Claude para auditarlo completo.`
       : undefined,
   };
   yield { tipo: "fin", auditoria };
+}
+
+/** Re-evalúa solo algunos requisitos (por ejemplo, tras aplicar una sugerencia). */
+export async function reauditar(doc: Documento, proveedor: Proveedor, ids: string[], signal: AbortSignal): Promise<Resultado[]> {
+  const reqs = requisitosPara(doc).filter((r) => ids.includes(r.id));
+  const texto = proveedor === "ollama" ? doc.texto.slice(0, MAX_CHARS_OLLAMA) : doc.texto;
+  const out: Resultado[] = [];
+  const tam = tamGrupo(proveedor);
+  for (let i = 0; i < reqs.length; i += tam) out.push(...(await evaluarGrupo(proveedor, doc, texto, reqs.slice(i, i + tam), signal)));
+  return out;
+}
+
+/**
+ * Aplica la sugerencia de un resultado al texto.
+ * "reemplazar" sustituye la primera evidencia; "agregar" añade un párrafo al final.
+ */
+export function aplicarSugerencia(texto: string, r: Resultado): { texto: string; insertado: string } {
+  const insertado = limpiarSugerencia(r.sugerencia);
+  const ev = r.evidencias[0];
+  if (r.accion === "reemplazar" && ev && texto.includes(ev)) {
+    return { texto: texto.replace(ev, () => insertado), insertado }; // función: evita que "return { texto: texto.replace(ev, insertado), insertado };" etc. se interpreten
+  }
+  return { texto: `${texto.trimEnd()}\n\n${insertado}`, insertado };
 }

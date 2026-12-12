@@ -18,6 +18,7 @@ export interface Resultado {
   evidencias: string[];
   explicacion: string;
   sugerencia: string;
+  accion?: "agregar" | "reemplazar" | "ninguna";
 }
 export type Proveedor = "ollama" | "claude";
 export interface Health {
@@ -30,6 +31,8 @@ export interface Auditoria {
   proveedor?: Proveedor;
   modelo: string;
   advertencia?: string;
+  historial?: number[];
+  desactualizada?: boolean;
   resultados: Resultado[];
   puntaje: number | null;
   duracion_ms: number;
@@ -53,6 +56,43 @@ export interface Documento {
   texto: string;
   auditoria: Auditoria | null;
 }
+export interface Propuesta {
+  id: string;
+  tipo: "parrafo" | "faltantes";
+  original: string;
+  propuesto: string;
+  requisitos: string[];
+  resumen: string;
+}
+export type EventoRefinar =
+  | { tipo: "inicio"; total: number }
+  | { tipo: "propuesta"; hechos: number; total: number; propuesta: Propuesta }
+  | { tipo: "sin_cambios"; hechos: number; total: number }
+  | { tipo: "fin" }
+  | { tipo: "error"; mensaje: string };
+
+/** Lee una respuesta NDJSON y entrega cada línea a medida que llega. */
+async function leerNDJSON<T>(r: Response, onEvento: (e: T) => void) {
+  if (!r.ok || !r.body) {
+    const j = await r.json().catch(() => ({}));
+    throw new Error(j.error ?? `Error ${r.status}`);
+  }
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i: number;
+    while ((i = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 1);
+      if (line) onEvento(JSON.parse(line));
+    }
+  }
+}
+
 export type Evento =
   | { tipo: "inicio"; total: number }
   | { tipo: "progreso"; hechos: number; total: number; resultados: Resultado[] }
@@ -72,6 +112,12 @@ export const api = {
   listar: () => fetch("/api/documentos").then((r) => json<DocMeta[]>(r)),
   obtener: (id: string) => fetch(`/api/documentos/${id}`).then((r) => json<Documento>(r)),
   eliminar: (id: string) => fetch(`/api/documentos/${id}`, { method: "DELETE" }).then((r) => json(r)),
+  guardarTexto: (id: string, texto: string) =>
+    fetch(`/api/documentos/${id}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ texto }) }).then((r) => json<Documento>(r)),
+  aplicar: (id: string, rid: string, proveedor: Proveedor) =>
+    fetch(`/api/documentos/${id}/aplicar/${rid}?proveedor=${proveedor}`, { method: "POST" }).then((r) =>
+      json<{ documento: Documento; insertado: string; resultado: Resultado }>(r),
+    ),
   ejemplos: () => fetch("/api/ejemplos", { method: "POST" }).then((r) => json<{ cargados: number }>(r)),
   subir: (archivo: File, tipo: string) => {
     const fd = new FormData();
@@ -79,26 +125,14 @@ export const api = {
     fd.append("tipo", tipo);
     return fetch("/api/documentos", { method: "POST", body: fd }).then((r) => json<Documento>(r));
   },
-  /** Lee el stream NDJSON y entrega cada evento a medida que llega. */
+  /** Auditoría completa: eventos de avance en streaming. */
   async auditar(id: string, proveedor: Proveedor, onEvento: (e: Evento) => void, signal: AbortSignal) {
     const r = await fetch(`/api/documentos/${id}/auditar?proveedor=${proveedor}`, { method: "POST", signal });
-    if (!r.ok || !r.body) {
-      const j = await r.json().catch(() => ({}));
-      throw new Error(j.error ?? `Error ${r.status}`);
-    }
-    const reader = r.body.getReader();
-    const dec = new TextDecoder();
-    let buf = "";
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
-      let i: number;
-      while ((i = buf.indexOf("\n")) >= 0) {
-        const line = buf.slice(0, i).trim();
-        buf = buf.slice(i + 1);
-        if (line) onEvento(JSON.parse(line));
-      }
-    }
+    await leerNDJSON(r, onEvento);
+  },
+  /** Fase 2: propuestas de reescritura por párrafo, en streaming. */
+  async refinar(id: string, proveedor: Proveedor, onEvento: (e: EventoRefinar) => void, signal: AbortSignal) {
+    const r = await fetch(`/api/documentos/${id}/refinar?proveedor=${proveedor}`, { method: "POST", signal });
+    await leerNDJSON(r, onEvento);
   },
 };

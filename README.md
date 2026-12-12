@@ -28,6 +28,17 @@ npm run dev       # backend en :3002 y client en http://localhost:5174
 
 En la app, usa **"Cargar documentos de ejemplo"** y luego **"Auditar documento"**.
 
+## Flujo: Auditar → Refinar → Re-auditar
+
+1. **Auditar:** evalúa el documento contra los requisitos que aplican a su tipo. Las falencias se marcan en el texto con colores (rojo: no cumple, ámbar: parcial, verde: cumple), y el panel derecho muestra el artículo, la explicación y una redacción sugerida.
+2. **Corregir una falencia:** en cada tarjeta, "Reemplazar cláusula" o "Agregar al documento" aplica la sugerencia y re-evalúa solo ese requisito (unos 10 s con Ollama). El texto nuevo queda resaltado.
+3. **✨ Refinar (fase 2):** la IA reescribe **cada párrafo con falencias** y redacta las **cláusulas que faltan**. Para cada propuesta ves el *antes* y el *después*, puedes editarla y la aceptas o descartas. Luego "Aplicar y re-auditar".
+4. **Evolución del puntaje:** el panel muestra cómo sube el cumplimiento (por ejemplo, `19% → 23% → 58%`).
+
+La IA propone y la persona decide: nada se modifica sin que el usuario lo acepte. Los datos que la empresa debe completar quedan entre [corchetes].
+
+También se puede **editar el texto a mano** (✏️ Editar) y **arrastrar archivos** al panel izquierdo para subirlos.
+
 ## Proveedor de IA: local u online
 
 Arriba a la derecha hay un selector entre dos proveedores:
@@ -53,8 +64,10 @@ Otras variables de `backend/.env`: `PROVIDER` (proveedor por defecto), `CLAUDE_M
 
 ```
 backend/   Express + TypeScript: documentos, extracción de texto (TXT/MD/DOCX) y auditoría con Ollama
-  src/auditor.ts   recuperación de requisitos, llamadas al modelo y controles
-  src/prompt.ts    prompt del sistema y esquema JSON de salida
+  src/auditor.ts      recuperación de requisitos, evaluación, controles y aplicación de sugerencias
+  src/refinar.ts      fase 2: reescritura por párrafo y cláusulas faltantes
+  src/proveedores.ts  Ollama o Claude, con salida JSON forzada por esquema
+  src/prompt.ts       prompt del sistema y esquema JSON de la auditoría
 client/    Vite + React: gestor de documentos, visor con marcas y panel de falencias
 data/
   requisitos.json        checklist de la ley (la "base de conocimiento")
