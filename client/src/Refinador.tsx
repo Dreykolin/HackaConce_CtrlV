@@ -108,7 +108,7 @@ export function Refinador(props: {
         <button onClick={props.onCancelar} disabled={props.aplicando}>Cancelar</button>
         <button onClick={props.onAceptarTodo} disabled={!!progreso || !propuestas.length || props.aplicando}>Aceptar todo</button>
         <button className="primary" onClick={props.onAplicar} disabled={!!progreso || !aceptadas || props.aplicando}>
-          {props.aplicando ? "Aplicando…" : `Aplicar ${aceptadas} cambio${aceptadas === 1 ? "" : "s"} y re-auditar`}
+          {props.aplicando ? "Aplicando…" : `Aplicar ${aceptadas} cambio${aceptadas === 1 ? "" : "s"}`}
         </button>
       </div>
     </div>

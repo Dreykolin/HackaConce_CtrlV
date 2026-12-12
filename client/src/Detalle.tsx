@@ -84,6 +84,7 @@ export function Detalle(props: {
           <span className={`estado-burbuja grande b-${r.estado}`} aria-hidden>{ETIQUETA[r.estado].glifo}</span>
           <div className="det-titulos">
             <span className={`det-estado t-${r.estado}`}>{ETIQUETA[r.estado].label}</span>
+            {r.origen === "aplicado" && <span className="det-aplicado">✎ Corregido por ti</span>}
             <h2 id="detalle-titulo">{req?.titulo ?? r.requisito_id}</h2>
             <div className="item-meta">
               {req && <span className="art">{req.articulo}{req.verificar ? " ⚠" : ""}</span>}
@@ -140,7 +141,7 @@ export function Detalle(props: {
                 <div className="prop-btns">
                   {falla && (
                     <button className="primary" disabled={!props.puedeAplicar} onClick={props.onAplicar}>
-                      {props.aplicando ? "Aplicando y re-evaluando…" : r.accion === "reemplazar" ? "Reemplazar cláusula" : "Agregar al documento"}
+                      {props.aplicando ? "Aplicando…" : r.accion === "reemplazar" ? "Reemplazar cláusula" : "Agregar al documento"}
                     </button>
                   )}
                   <button className="ghost" onClick={() => navigator.clipboard.writeText(r.sugerencia)}>Copiar</button>

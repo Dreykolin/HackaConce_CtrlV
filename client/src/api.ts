@@ -19,6 +19,7 @@ export interface Resultado {
   explicacion: string;
   sugerencia: string;
   accion?: "agregar" | "reemplazar" | "ninguna";
+  origen?: "ia" | "aplicado";
 }
 export type Proveedor = "ollama" | "claude";
 export interface Health {
@@ -33,6 +34,7 @@ export interface Auditoria {
   advertencia?: string;
   historial?: number[];
   desactualizada?: boolean;
+  estimado?: boolean;
   resultados: Resultado[];
   puntaje: number | null;
   duracion_ms: number;
@@ -124,6 +126,8 @@ export const api = {
     fetch(`/api/documentos/${id}/aplicar/${rid}?proveedor=${proveedor}`, { method: "POST" }).then((r) =>
       json<{ documento: Documento; insertado: string; resultado: Resultado }>(r),
     ),
+  aplicarRefinamiento: (id: string, texto: string, cambios: { requisitos: string[]; texto: string }[]) =>
+    fetch(`/api/documentos/${id}/aplicar-refinamiento`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ texto, cambios }) }).then((r) => json<Documento>(r)),
   ejemplos: () => fetch("/api/ejemplos", { method: "POST" }).then((r) => json<{ cargados: number }>(r)),
   subir: (archivo: File, tipo: string) => {
     const fd = new FormData();

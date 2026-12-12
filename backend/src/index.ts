@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as store from "./store.js";
 import { extraerTexto, formatoDe } from "./extract.js";
-import { aplicarSugerencia, auditar, calcularPuntaje, cargarRequisitos, reauditar } from "./auditor.js";
+import { actualizarPuntaje, aplicarSugerencia, auditar, cargarRequisitos, requisitosPara, resolverAplicado } from "./auditor.js";
 import { CLAUDE_MODEL, ErrorProveedor, OLLAMA_MODEL, OLLAMA_URL, PROVEEDOR_DEFECTO, claudeConfigurado, esProveedor } from "./proveedores.js";
 import { TIPOS_DOCUMENTO, esTipo } from "./tipos.js";
 import { refinar } from "./refinar.js";
@@ -58,36 +58,49 @@ app.put("/api/documentos/:id", (req, res) => {
 });
 
 // Aplica la sugerencia de un requisito, re-evalúa solo ese requisito y actualiza el puntaje.
-app.post("/api/documentos/:id/aplicar/:rid", async (req, res) => {
+app.post("/api/documentos/:id/aplicar/:rid", (req, res) => {
+  // Determinista: aplicar la corrección propuesta resuelve el requisito al instante (sin IA).
   const d = store.obtener(req.params.id);
   if (!d?.auditoria) return res.status(404).json({ error: "El documento no existe o no está auditado" });
   const r = d.auditoria.resultados.find((x) => x.requisito_id === req.params.rid);
   if (!r?.sugerencia) return res.status(400).json({ error: "Este requisito no tiene una sugerencia para aplicar" });
-  const proveedor = req.query.proveedor ?? d.auditoria.proveedor ?? PROVEEDOR_DEFECTO;
-  if (!esProveedor(proveedor)) return res.status(400).json({ error: "Proveedor inválido (ollama o claude)" });
-  if (proveedor === "claude" && !claudeConfigurado()) return res.status(400).json({ error: "Claude no está configurado: falta ANTHROPIC_API_KEY en backend/.env" });
-
-  const ac = new AbortController();
-  res.on("close", () => {
-    if (!res.writableFinished) ac.abort();
-  });
-  const anterior = d.texto;
   const { texto, insertado } = aplicarSugerencia(d.texto, r);
   d.texto = texto;
-  try {
-    const [nuevo] = await reauditar(d, proveedor, [r.requisito_id], ac.signal);
-    const a = d.auditoria;
-    a.resultados = a.resultados.map((x) => (x.requisito_id === r.requisito_id && nuevo ? nuevo : x));
-    a.puntaje = calcularPuntaje(a.resultados);
-    if (a.puntaje !== null) a.historial = [...(a.historial ?? []), a.puntaje];
-    store.guardar(d);
-    console.log(`[aplicar] doc=${d.id.slice(0, 8)} req=${r.requisito_id} -> ${nuevo?.estado} puntaje=${a.puntaje}`);
-    res.json({ documento: d, insertado, resultado: nuevo });
-  } catch (e: any) {
-    d.texto = anterior; // si falla la re-evaluación, no se guarda el cambio
-    if (ac.signal.aborted) return;
-    res.status(503).json({ error: e instanceof ErrorProveedor ? e.message : "No se pudo re-evaluar el requisito" });
+  const reqDef = requisitosPara(d).find((q) => q.id === r.requisito_id);
+  const nuevo = resolverAplicado(texto, reqDef, r.requisito_id, insertado);
+  const a = d.auditoria;
+  a.resultados = a.resultados.map((x) => (x.requisito_id === r.requisito_id ? nuevo : x));
+  actualizarPuntaje(a);
+  store.guardar(d);
+  console.log(`[aplicar] doc=${d.id.slice(0, 8)} req=${r.requisito_id} -> ${nuevo.estado} puntaje=${a.puntaje}`);
+  res.json({ documento: d, insertado, resultado: nuevo });
+});
+
+// Aplica las propuestas aceptadas en Refinar: guarda el texto y resuelve sus requisitos al instante.
+app.post("/api/documentos/:id/aplicar-refinamiento", (req, res) => {
+  const d = store.obtener(req.params.id);
+  if (!d?.auditoria) return res.status(404).json({ error: "El documento no existe o no está auditado" });
+  const { texto, cambios } = req.body ?? {};
+  if (typeof texto !== "string" || !texto.trim() || !Array.isArray(cambios)) return res.status(400).json({ error: "Solicitud inválida" });
+  d.texto = texto.replace(/\r\n?/g, "\n");
+  const defs = requisitosPara(d);
+  const a = d.auditoria;
+  let n = 0;
+  for (const c of cambios as { requisitos?: unknown; texto?: unknown }[]) {
+    const ids = Array.isArray(c?.requisitos) ? c.requisitos.filter((x): x is string => typeof x === "string") : [];
+    const insertado = typeof c?.texto === "string" ? c.texto.trim() : "";
+    for (const rid of ids) {
+      if (!a.resultados.some((x) => x.requisito_id === rid)) continue;
+      const nuevo = resolverAplicado(d.texto, defs.find((q) => q.id === rid), rid, insertado);
+      a.resultados = a.resultados.map((x) => (x.requisito_id === rid ? nuevo : x));
+      n++;
+    }
   }
+  a.desactualizada = false;
+  actualizarPuntaje(a);
+  store.guardar(d);
+  console.log(`[aplicar-refinamiento] doc=${d.id.slice(0, 8)} requisitos=${n} puntaje=${a.puntaje}`);
+  res.json(d);
 });
 
 // Fase 2 — Refinar: propuestas de reescritura por párrafo + cláusulas faltantes (NDJSON). No modifica el documento.

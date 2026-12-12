@@ -155,3 +155,33 @@ export function aplicarSugerencia(texto: string, r: Resultado): { texto: string;
   }
   return { texto: `${texto.trimEnd()}\n\n${insertado}`, insertado };
 }
+
+/**
+ * Resultado determinista tras aplicar una corrección propuesta por la herramienta:
+ * el requisito se considera resuelto sin volver a llamar a la IA. Se mantiene el control
+ * de palabras clave del requisito ("requiere"): si el texto no lo contiene, queda parcial.
+ */
+export function resolverAplicado(texto: string, req: Requisito | undefined, rid: string, insertado: string): Resultado {
+  const ok = !req?.requiere || new RegExp(req.requiere, "i").test(texto);
+  return {
+    requisito_id: rid,
+    estado: ok ? "cumple" : "parcial",
+    evidencias: insertado && texto.includes(insertado) ? [insertado] : [],
+    explicacion: ok
+      ? "Corregido por ti con la redacción propuesta. Completa los datos entre [corchetes] y usa «Verificar con IA» para confirmarlo."
+      : `Se aplicó la redacción propuesta, pero el documento aún no incluye lo que exige el requisito (${req?.titulo.toLowerCase()}). Revísalo.`,
+    sugerencia: "",
+    accion: "ninguna",
+    origen: "aplicado",
+  };
+}
+
+/** Recalcula puntaje e historial tras cambios deterministas. */
+export function actualizarPuntaje(a: Auditoria) {
+  const previo = a.puntaje;
+  a.puntaje = calcularPuntaje(a.resultados);
+  // Si la auditoría es anterior al historial, el punto de partida es el puntaje previo
+  const base = a.historial?.length ? a.historial : previo !== null ? [previo] : [];
+  if (a.puntaje !== null) a.historial = [...base, a.puntaje].slice(-12);
+  a.estimado = a.resultados.some((r) => r.origen === "aplicado");
+}

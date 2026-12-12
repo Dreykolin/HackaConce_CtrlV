@@ -188,29 +188,31 @@ export default function App() {
     setRefProg(null);
   }
 
-  /** Aplica las propuestas aceptadas al texto, lo guarda y vuelve a auditar. */
+  /** Aplica las propuestas aceptadas: el texto se guarda y sus requisitos se resuelven al instante (sin re-auditar). */
   async function aplicarRefino() {
     if (!doc || !refino) return;
     setRefAplicando(true);
     let texto = doc.texto;
     const omitidas: string[] = [];
+    const cambios: { requisitos: string[]; texto: string }[] = [];
     for (const p of refino.filter((x) => x.decision === "aceptada")) {
       const nuevo = p.editado.trim();
       if (p.tipo === "faltantes") texto = `${texto.trimEnd()}\n\n${nuevo}`;
       else if (texto.includes(p.original)) texto = texto.replace(p.original, () => nuevo);
-      else omitidas.push(p.id);
+      else { omitidas.push(p.id); continue; }
+      cambios.push({ requisitos: p.requisitos, texto: nuevo });
     }
     try {
-      const d = await api.guardarTexto(doc.id, texto);
+      const d = await api.aplicarRefinamiento(doc.id, texto, cambios);
       setDoc(d);
+      setResultados(d.auditoria?.resultados ?? []);
       setRefino(null);
+      refrescar();
       if (omitidas.length) setError(`${omitidas.length} propuesta(s) no se aplicaron porque el párrafo original ya no estaba en el texto.`);
-      setRefAplicando(false);
-      await auditar();
     } catch (e: any) {
       setError(e.message);
-      setRefAplicando(false);
     }
+    setRefAplicando(false);
   }
 
   async function guardarEdicion() {
@@ -558,6 +560,12 @@ export default function App() {
                 )}
               </section>
 
+              {doc.auditoria?.estimado && !progreso && (
+                <div className="estimado">
+                  <span title="Incluye correcciones que aplicaste. La IA aún no las revisa.">Puntaje estimado con tus correcciones</span>
+                  <button className="link" onClick={auditar} disabled={ocupado || !!refino}>Verificar con IA</button>
+                </div>
+              )}
               {!progreso && (doc.auditoria?.historial?.length ?? 0) > 1 && (
                 <Evolucion historial={doc.auditoria!.historial!} />
               )}

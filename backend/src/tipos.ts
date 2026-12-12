@@ -33,6 +33,8 @@ export interface Resultado {
   sugerencia: string;
   /** Cómo aplicar la sugerencia: reemplazar la primera evidencia o agregar texto nuevo. */
   accion?: "agregar" | "reemplazar" | "ninguna";
+  /** "aplicado": el usuario aplicó la corrección propuesta (estado determinista, sin re-evaluar con IA). */
+  origen?: "ia" | "aplicado";
 }
 
 export interface Auditoria {
@@ -44,6 +46,8 @@ export interface Auditoria {
   historial?: number[];
   /** El texto se editó a mano después de auditar: conviene volver a auditar. */
   desactualizada?: boolean;
+  /** El puntaje incluye correcciones aplicadas por el usuario que la IA aún no verifica. */
+  estimado?: boolean;
   resultados: Resultado[];
   puntaje: number | null; // % de cumplimiento sobre requisitos aplicables
   duracion_ms: number;
