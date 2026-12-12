@@ -1,14 +1,31 @@
 import { useRef, useState } from "react";
 import type { DocMeta, Requisito } from "./api";
 
-/** Identidad visual de cada tipo de documento (burbuja, ícono y descripción). */
-export const TIPO_INFO: Record<string, { icono: string; c1: string; c2: string; corto: string; desc: string }> = {
-  politica_privacidad: { icono: "🛡️", c1: "#3b82f6", c2: "#1e3a8a", corto: "Privacidad", desc: "Lo que tu empresa publica sobre cómo trata los datos de sus clientes." },
-  contrato_proveedor: { icono: "🤝", c1: "#14b8a6", c2: "#0f5e63", corto: "Proveedores", desc: "Contratos con quienes tratan datos por cuenta tuya: nube, despacho, software." },
-  consentimiento: { icono: "✍️", c1: "#a855f7", c2: "#5b21b6", corto: "Consentimiento", desc: "Formularios y fichas donde las personas autorizan el uso de sus datos." },
-  laboral: { icono: "🏢", c1: "#f59e0b", c2: "#9a3412", corto: "Laboral", desc: "Contratos de trabajo y reglamento interno: datos de tus trabajadores." },
+/** Íconos de línea simples (24×24), dibujados para esta app. */
+const TRAZOS: Record<string, JSX.Element> = {
+  escudo: <><path d="M12 3l7 3v5c0 4.4-2.9 8-7 10-4.1-2-7-5.6-7-10V6l7-3z" /><path d="M9 12l2 2 4-4" /></>,
+  enlace: <><path d="M10 14a4 4 0 0 1 0-5.66l2-2a4 4 0 0 1 5.66 5.66l-1 1" /><path d="M14 10a4 4 0 0 1 0 5.66l-2 2a4 4 0 0 1-5.66-5.66l1-1" /></>,
+  casilla: <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8 12l3 3 5-6" /></>,
+  maletin: <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7" /><path d="M3 13h18" /></>,
+  documento: <><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5" /><path d="M10 13h6M10 17h6" /></>,
 };
-const INFO_DEFECTO = { icono: "📄", c1: "#64748b", c2: "#334155", corto: "Documento", desc: "" };
+export function Icono({ nombre, tam = 24 }: { nombre: string; tam?: number }) {
+  return (
+    <svg width={tam} height={tam} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {TRAZOS[nombre] ?? TRAZOS.documento}
+    </svg>
+  );
+}
+
+/** Identidad visual de cada tipo de documento (color, ícono y descripción). */
+export const TIPO_INFO: Record<string, { icono: string; c1: string; c2: string; corto: string; desc: string }> = {
+  politica_privacidad: { icono: "escudo", c1: "#2563eb", c2: "#1e40af", corto: "Privacidad", desc: "Lo que tu empresa publica sobre cómo trata los datos de sus clientes." },
+  contrato_proveedor: { icono: "enlace", c1: "#0d9488", c2: "#115e59", corto: "Proveedores", desc: "Contratos con quienes tratan datos por cuenta tuya: nube, despacho, software." },
+  consentimiento: { icono: "casilla", c1: "#7c3aed", c2: "#5b21b6", corto: "Consentimiento", desc: "Formularios y fichas donde las personas autorizan el uso de sus datos." },
+  laboral: { icono: "maletin", c1: "#ea580c", c2: "#9a3412", corto: "Laboral", desc: "Contratos de trabajo y reglamento interno: datos de tus trabajadores." },
+};
+const INFO_DEFECTO = { icono: "documento", c1: "#64748b", c2: "#334155", corto: "Documento", desc: "" };
 export const infoTipo = (t: string) => TIPO_INFO[t] ?? INFO_DEFECTO;
 
 const colorPuntaje = (p: number | null) => (p === null ? "#94a3b8" : p >= 80 ? "#16a34a" : p >= 50 ? "#d97706" : "#dc2626");
@@ -57,7 +74,7 @@ export function Burbujas(props: {
               <div className="burbuja-wrap">
                 <Aro valor={prom} tam={200} />
                 <div className="burbuja" style={{ ["--c1" as string]: info.c1, ["--c2" as string]: info.c2 }}>
-                  <span className="b-icono">{info.icono}</span>
+                  <span className="b-icono"><Icono nombre={info.icono} tam={64} /></span>
                 </div>
                 {deTipo.length > 0 && <span className="b-cuenta">{deTipo.length}</span>}
               </div>
@@ -99,7 +116,7 @@ export function PortadaTipo(props: {
       <section className="portada-hero">
         <div className="burbuja-wrap chica">
           <Aro valor={prom} tam={124} />
-          <div className="burbuja"><span className="b-icono">{info.icono}</span></div>
+          <div className="burbuja"><span className="b-icono"><Icono nombre={info.icono} tam={64} /></span></div>
         </div>
         <div className="ph-txt">
           <h2>{props.label}</h2>

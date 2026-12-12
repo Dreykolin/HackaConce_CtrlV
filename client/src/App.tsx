@@ -4,7 +4,7 @@ import { Visor } from "./Visor";
 import { Refinador, type PropuestaUI } from "./Refinador";
 import { Informe } from "./Informe";
 import { descargarDocx, descargarTxt } from "./exportar";
-import { Burbujas, PortadaTipo, infoTipo } from "./Inicio";
+import { Burbujas, Icono, PortadaTipo, infoTipo } from "./Inicio";
 
 const ESTADO: Record<Estado, { label: string; orden: number }> = {
   no_cumple: { label: "No cumple", orden: 0 },
@@ -311,7 +311,7 @@ export default function App() {
         {/* ---------- Gestor de documentos ---------- */}
         <nav className="sidebar">
           <button className="volver" disabled={ocupado} onClick={() => cerrarDoc(doc.tipo)}>
-            ← {infoTipo(doc.tipo).icono} {infoTipo(doc.tipo).corto}
+            ← <span className="volver-ico" style={{ color: infoTipo(doc.tipo).c1 }}><Icono nombre={infoTipo(doc.tipo).icono} tam={16} /></span> {infoTipo(doc.tipo).corto}
           </button>
           <div
             className={"dropzone" + (arrastrando ? " drag" : "")}
