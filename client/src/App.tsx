@@ -425,7 +425,9 @@ export default function App() {
         {/* ---------- Documento ---------- */}
         <section className="visor">
           {doc ? (
-            <div className="page">
+            <div className="espacio-doc">
+              {/* Barra del documento: fuera de la hoja, fija arriba al hacer scroll */}
+              <header className="barra-doc">
               <div className="toolbar">
                 <div className="tb-ico" aria-hidden><Icono nombre={infoTipo(doc.tipo).icono} tam={20} /></div>
                 <div className="tb-title">
@@ -480,6 +482,7 @@ export default function App() {
                   </div>
                 )}
               </div>
+              </header>
               {doc.auditoria?.desactualizada && !editando && !progreso && (
                 <div className="banner adv">Editaste el texto después de auditar: vuelve a auditar para actualizar el puntaje.</div>
               )}
@@ -494,12 +497,15 @@ export default function App() {
                   onAplicar={aplicarRefino}
                   onCancelar={cancelarRefino}
                 />
-              ) : editando ? (
-                <textarea className="editor" value={borrador} onChange={(e) => setBorrador(e.target.value)} spellCheck={false} />
               ) : (
-                <>
-                  <Visor texto={doc.texto} resultados={resultados} activo={activo} resaltado={recien} onHover={setActivo} onClick={irATarjeta} />
-                </>
+                /* El documento como hoja de papel */
+                <article className="hoja">
+                  {editando ? (
+                    <textarea className="editor" value={borrador} onChange={(e) => setBorrador(e.target.value)} spellCheck={false} aria-label="Texto del documento" />
+                  ) : (
+                    <Visor texto={doc.texto} resultados={resultados} activo={activo} resaltado={recien} onHover={setActivo} onClick={irATarjeta} />
+                  )}
+                </article>
               )}
             </div>
           ) : (

@@ -837,8 +837,8 @@ main.izq-min.der-min{grid-template-columns:60px minmax(0,1fr) 64px}
   .panel.min>*{display:revert}
 }
 /* Con columnas minimizadas, la hoja aprovecha el espacio (sin líneas demasiado largas) */
-main.izq-min .page,main.der-min .page{width:min(860px,100%)}
-main.izq-min.der-min .page{width:min(920px,100%)}
+main.izq-min .espacio-doc,main.der-min .espacio-doc{width:min(880px,100%)}
+main.izq-min.der-min .espacio-doc{width:min(940px,100%)}
 .page{transition:width .28s cubic-bezier(.2,.8,.3,1)}
 
 /* ============================================================
@@ -886,3 +886,20 @@ button.primary:hover:not(:disabled){background:var(--c2);border-color:var(--c2);
 .lm-no{background:linear-gradient(transparent 58%,var(--red-soft) 58%);border-bottom:2px solid var(--red)}
 .lm-par{background:linear-gradient(transparent 58%,var(--amber-soft) 58%);border-bottom:2px solid var(--amber)}
 .lm-ok{background:linear-gradient(transparent 58%,var(--green-soft) 58%);border-bottom:2px solid var(--green)}
+
+/* ============================================================
+   Documento como hoja de papel; la barra queda fuera, sobre el fondo
+   ============================================================ */
+.espacio-doc{width:min(820px,100%);display:flex;flex-direction:column;gap:14px;transition:width .28s cubic-bezier(.2,.8,.3,1)}
+.barra-doc{position:sticky;top:-20px;z-index:4;margin:-20px -16px 0;padding:16px 16px 12px;
+  background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(10px)}
+.barra-doc .toolbar{position:static;background:none;border:none;padding:0;margin:0 0 12px}
+.barra-doc .doc-barra{margin:0}
+.barra-doc .tb-title .titulo{font-size:17px}
+.hoja{background:#fff;border-radius:3px;padding:64px 76px 88px;min-height:72vh;
+  box-shadow:0 1px 2px rgb(28 29 58 / .05),0 10px 30px -14px rgb(28 29 58 / .18)}
+.hoja .editor{border:none;border-radius:0;padding:0;min-height:68vh;outline:none;background:transparent;resize:none}
+.hoja .editor:focus-visible{outline:none}
+.espacio-doc>.banner.adv{margin:0}
+@media (max-width: 1200px){ .hoja{padding:48px 52px 64px} }
+@media (max-width: 760px){ .hoja{padding:28px 20px 40px} .barra-doc{margin:-12px -12px 0;padding:12px} }
