@@ -46,15 +46,20 @@ function promedio(docs: DocMeta[]) {
   return ps.length ? Math.round(ps.reduce((a, b) => a + b, 0) / ps.length) : null;
 }
 
-/** Anillo de cumplimiento alrededor de una burbuja. */
+/**
+ * Contorno de cumplimiento alrededor del ícono (cuadrado de bordes redondeados).
+ * pathLength=100 permite dibujar exactamente el porcentaje del perímetro.
+ */
 function Aro({ valor, tam }: { valor: number | null; tam: number }) {
-  const r = tam / 2 - 5, c = 2 * Math.PI * r;
+  const m = 4; // margen para el grosor del trazo
+  const lado = tam - 2 * m;
+  const rx = lado * 0.3;
   return (
     <svg className="aro" width={tam} height={tam} viewBox={`0 0 ${tam} ${tam}`} aria-hidden>
-      <circle cx={tam / 2} cy={tam / 2} r={r} className="aro-bg" />
-      {valor !== null && (
-        <circle cx={tam / 2} cy={tam / 2} r={r} className="aro-fg" stroke={colorPuntaje(valor)}
-          strokeDasharray={`${(valor / 100) * c} ${c}`} transform={`rotate(-90 ${tam / 2} ${tam / 2})`} />
+      <rect x={m} y={m} width={lado} height={lado} rx={rx} className="aro-bg" />
+      {valor !== null && valor > 0 && (
+        <rect x={m} y={m} width={lado} height={lado} rx={rx} className="aro-fg" stroke={colorPuntaje(valor)}
+          pathLength={100} strokeDasharray={`${valor} 100`} />
       )}
     </svg>
   );
