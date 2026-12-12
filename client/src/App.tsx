@@ -263,51 +263,50 @@ export default function App() {
   return (
     <div className="app" style={tema}>
       <header className="topbar">
-        <div className="brand" role="button" tabIndex={0} title="Volver al inicio"
-          onClick={() => !ocupado && cerrarDoc(null)} onKeyDown={(e) => e.key === "Enter" && !ocupado && cerrarDoc(null)}>
-          <div className="logo" aria-hidden>§</div>
-          <div>
-            <h1>Auditor de Datos Personales</h1>
-            <p>Ley 19.628 modificada por la Ley 21.719 · exigible desde el 15-10-2027</p>
-          </div>
-        </div>
+        <button className="brand" title="Volver al inicio" disabled={ocupado} onClick={() => cerrarDoc(null)}>
+          <span className="logo" aria-hidden>§</span>
+          <span className="brand-txt"><b>Auditor</b><span className="brand-sub"> de datos personales</span></span>
+        </button>
+
         <nav className="migas" aria-label="Ubicación">
-          <button onClick={() => !ocupado && cerrarDoc(null)} disabled={ocupado} className={!tipoActual ? "actual" : ""}>
-            <Icono nombre="inicio" tam={14} /> Inicio
-          </button>
           {tipoActual && (
             <>
-              <span className="miga-sep" aria-hidden>›</span>
-              <button onClick={() => doc && !ocupado && cerrarDoc(tipoActual)} disabled={ocupado} className={"miga-tipo" + (!doc ? " actual" : "")}>
-                <span className="miga-punto" /> {infoTipo(tipoActual).corto}
+              <span className="miga-sep" aria-hidden>/</span>
+              <button onClick={() => doc && !ocupado && cerrarDoc(tipoActual)} disabled={ocupado || !doc} className={"miga" + (!doc ? " actual" : "")}>
+                <span className="miga-ico"><Icono nombre={infoTipo(tipoActual).icono} tam={13} /></span>
+                {infoTipo(tipoActual).corto}
               </button>
             </>
           )}
           {doc && (
             <>
-              <span className="miga-sep" aria-hidden>›</span>
-              <span className="actual miga-doc" title={doc.nombre}>{nombreCorto(doc.nombre)}</span>
+              <span className="miga-sep" aria-hidden>/</span>
+              <span className="miga actual miga-doc" title={doc.nombre}>{nombreCorto(doc.nombre)}</span>
             </>
           )}
         </nav>
-        <div className="switch" role="radiogroup" aria-label="Proveedor de IA">
-          <button role="radio" aria-checked={proveedor === "ollama"} className={proveedor === "ollama" ? "on" : ""}
-            disabled={ocupado} onClick={() => setProveedor("ollama")} title={health ? `Modelo local: ${health.ollama.modelo}` : ""}>
-            <span className="dot local" /> Local
-          </button>
-          <button role="radio" aria-checked={proveedor === "claude"} className={proveedor === "claude" ? "on" : ""}
-            disabled={ocupado || !health?.claude.disponible} onClick={() => setProveedor("claude")}
-            title={health?.claude.disponible ? `Modelo: ${health.claude.modelo}` : "Falta ANTHROPIC_API_KEY en backend/.env"}>
-            <span className="dot nube" /> Claude
-          </button>
+
+        <div className="ia">
+          <span className={"ia-privacidad " + (proveedor === "ollama" ? "local" : "nube")}
+            title={proveedor === "ollama"
+              ? `IA local (${health?.ollama.modelo ?? "Ollama"}): los documentos no salen de este computador.`
+              : `Claude (${health?.claude.modelo ?? "API de Anthropic"}): el texto se envía a Anthropic. No uses documentos con datos reales de personas sin autorización.`}>
+            {proveedor === "ollama" ? "Privado · no sale de tu equipo" : "Se envía a Anthropic"}
+          </span>
+          <div className="switch" role="radiogroup" aria-label="Proveedor de IA">
+            <button role="radio" aria-checked={proveedor === "ollama"} className={proveedor === "ollama" ? "on" : ""}
+              disabled={ocupado} onClick={() => setProveedor("ollama")} title={health ? `Modelo local: ${health.ollama.modelo}` : ""}>
+              <Icono nombre="candado" tam={14} /> Local
+            </button>
+            <button role="radio" aria-checked={proveedor === "claude"} className={proveedor === "claude" ? "on" : ""}
+              disabled={ocupado || !health?.claude.disponible} onClick={() => setProveedor("claude")}
+              title={health?.claude.disponible ? `Modelo: ${health.claude.modelo}` : "Falta ANTHROPIC_API_KEY en backend/.env"}>
+              <Icono nombre="nube" tam={14} /> Claude
+            </button>
+          </div>
         </div>
       </header>
 
-      <div className={"privacidad" + (proveedor === "claude" ? " nube" : "")}>
-        {proveedor === "ollama"
-          ? <>🔒 <b>IA local</b> ({health?.ollama.modelo ?? "Ollama"}): los documentos no salen de este computador.</>
-          : <>☁️ <b>Claude</b> ({health?.claude.modelo ?? "API de Anthropic"}): el texto se envía a Anthropic para analizarlo. No uses documentos con datos reales de personas sin autorización.</>}
-      </div>
       {aviso && <div className="banner">{aviso}</div>}
       {proveedor === "ollama" && health && !health.ollama.activo && <div className="banner">Ollama no está corriendo. Ábrelo (o ejecuta <code>ollama serve</code>) y recarga.</div>}
       {proveedor === "ollama" && health?.ollama.activo && !health.ollama.modeloListo && <div className="banner">Falta el modelo {health.ollama.modelo}. Ejecuta: <code>npm run modelo</code></div>}

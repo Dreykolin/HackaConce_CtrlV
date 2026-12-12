@@ -38,8 +38,6 @@ code{background:#0f172a0d;padding:1px 5px;border-radius:4px}
 .switch button.on{background:var(--surface);box-shadow:var(--shadow);font-weight:600}
 .dot{width:8px;height:8px;border-radius:50%}
 .dot.local{background:var(--green)}.dot.nube{background:var(--amber)}
-.privacidad{font-size:12px;padding:5px 20px;background:#f0fdf4;color:#166534;border-bottom:1px solid #dcfce7}
-.privacidad.nube{background:#fffbeb;color:#92400e;border-color:#fef3c7}
 .banner{display:flex;align-items:center;gap:8px;padding:8px 24px;background:var(--amber-soft);border-bottom:1px solid #fde68a;font-size:13px}
 .banner.err{background:var(--red-soft);border-color:#fecaca;color:#7f1d1d}
 .banner.adv{border:1px solid #fde68a;border-radius:10px;padding:8px 12px;margin-bottom:12px}
@@ -537,3 +535,38 @@ mark:hover{filter:saturate(1.4) brightness(.97)}
 /* La cabecera del documento: los botones pasan a otra fila antes de aplastar el título */
 .toolbar{flex-wrap:wrap;row-gap:10px}
 .toolbar .tb-title{min-width:220px}
+
+/* ============================================================
+   Header: una sola barra delgada, con el color del tipo
+   ============================================================ */
+.topbar{height:52px;padding:0 16px 0 12px;gap:10px;justify-content:flex-start;
+  background:color-mix(in srgb,var(--c1) 4%,white);border-bottom:1px solid color-mix(in srgb,var(--c1) 14%,var(--line))}
+.topbar::after{height:2px;bottom:-1px;opacity:1}
+/* Marca: burbuja plana + nombre en una línea */
+.brand{border:none;background:none;padding:5px 10px 5px 5px;margin:0;border-radius:999px;gap:9px;font-size:14px;color:var(--ink);flex-shrink:0}
+.brand:hover:not(:disabled){background:color-mix(in srgb,var(--c1) 8%,white)}
+.brand:disabled{opacity:1;cursor:default}
+.logo{width:30px;height:30px;border-radius:50%;background:var(--c1);box-shadow:none;font:700 16px var(--serif);color:#fff;transition:background .3s,transform .2s}
+.brand-txt{white-space:nowrap;color:var(--ink-2);font-weight:450;letter-spacing:-.005em}
+.brand-txt b{color:var(--ink);font-weight:750}
+/* Migas como píldoras */
+.migas{border-left:none;margin-left:0;padding-left:0;gap:2px}
+.migas .miga{border:none;background:none;padding:4px 10px;border-radius:999px;font-size:13px;color:var(--mut);font-weight:500;gap:6px;max-width:320px}
+.migas button.miga:hover:not(:disabled){background:color-mix(in srgb,var(--c1) 8%,white);color:var(--ink)}
+.migas button.miga:disabled{opacity:1;cursor:default}
+.migas .miga.actual{background:var(--surface);color:var(--ink);font-weight:650;box-shadow:0 0 0 1px color-mix(in srgb,var(--c1) 22%,var(--line))}
+.miga-ico{width:20px;height:20px;border-radius:50%;background:var(--c1);color:#fff;display:inline-grid;place-items:center}
+.miga-sep{color:color-mix(in srgb,var(--c1) 30%,var(--line-2));font-size:14px;padding:0 2px}
+.miga-doc{display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* IA: aviso de privacidad integrado + selector */
+.ia{margin-left:auto;display:flex;align-items:center;gap:10px;flex-shrink:0}
+.ia-privacidad{font-size:11.5px;font-weight:600;display:flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;cursor:help}
+.ia-privacidad::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.ia-privacidad.local{color:#15803d;background:var(--green-soft)}
+.ia-privacidad.nube{color:#b45309;background:var(--amber-soft)}
+.switch{background:var(--surface);border-color:color-mix(in srgb,var(--c1) 16%,var(--line))}
+.switch button{gap:5px;color:var(--mut);font-weight:500}
+.switch button.on{background:var(--c1);color:#fff;box-shadow:none;font-weight:600}
+.switch button:hover:not(:disabled):not(.on){color:var(--ink)}
+@media (max-width: 1100px){ .ia-privacidad{font-size:0;padding:5px} .ia-privacidad::before{width:8px;height:8px} }
+@media (max-width: 760px){ .brand-sub{display:none} .topbar{padding:0 10px} .migas{display:none} }
