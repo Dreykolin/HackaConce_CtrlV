@@ -231,8 +231,18 @@ export function PortadaTipo(props: {
 }
 
 /** Vista centrada: temas como pestañas y requisitos que se despliegan al hacer clic. */
-function QueRevisamos({ label, reqs, temas, tipos, onCerrar }: { label: string; reqs: Requisito[]; temas: string[]; tipos?: Record<string, string>; onCerrar: () => void }) {
+function QueRevisamos({ label, reqs: todos, temas: temasTodos, tipos, onCerrar }: { label: string; reqs: Requisito[]; temas: string[]; tipos?: Record<string, string>; onCerrar: () => void }) {
+  // Vista general: primero se elige el tipo de documento; luego sus temas y requisitos.
+  const [tipo, setTipo] = useState<string | null>(tipos ? Object.keys(tipos)[0] : null);
+  const reqs = tipo ? todos.filter((r) => r.tipos.includes(tipo)) : todos;
+  const temas = tipo ? temasTodos.filter((t) => reqs.some((r) => r.tema === t)) : temasTodos;
   const [tema, setTema] = useState(temas[0]);
+  const temaActual = temas.includes(tema) ? tema : temas[0];
+  function elegirTipo(t: string) {
+    setTipo(t);
+    setTema(temasTodos.find((tm) => todos.some((r) => r.tipos.includes(t) && r.tema === tm)) ?? temasTodos[0]);
+    setAbierto(null);
+  }
   const [abierto, setAbierto] = useState<string | null>(null);
   const cerrarRef = useRef<HTMLButtonElement>(null);
   const cerrar = useRef(onCerrar);
@@ -243,28 +253,48 @@ function QueRevisamos({ label, reqs, temas, tipos, onCerrar }: { label: string; 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const delTema = reqs.filter((r) => r.tema === tema);
+  const delTema = reqs.filter((r) => r.tema === temaActual);
+  const estilo = tipo ? ({ "--c1": infoTipo(tipo).c1, "--c2": infoTipo(tipo).c2 } as Record<string, string>) : undefined;
 
   return (
     <div className="detalle-fondo" onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}>
-      <div className="detalle qr" role="dialog" aria-modal="true" aria-labelledby="qr-titulo">
+      <div className="detalle qr" role="dialog" aria-modal="true" aria-labelledby="qr-titulo" style={estilo}>
         <header className="det-head">
           <div className="det-titulos">
             <span className="det-estado qr-sub">Qué revisamos</span>
             <h2 id="qr-titulo">{label}</h2>
-            <p className="qr-intro">{reqs.length} requisitos de la Ley 19.628 modificada por la Ley 21.719, agrupados en {temas.length} temas{tipos ? `, para ${Object.keys(tipos).length} tipos de documento` : ""}. Elige un tema y abre un requisito para ver qué exige.</p>
+            <p className="qr-intro">
+              {tipos
+                ? <>{todos.length} requisitos de la Ley 19.628 modificada por la Ley 21.719, separados por tipo de documento. Elige un tipo, un tema y abre un requisito para ver qué exige.</>
+                : <>{reqs.length} requisitos de la Ley 19.628 modificada por la Ley 21.719, agrupados en {temas.length} temas. Elige un tema y abre un requisito para ver qué exige.</>}
+            </p>
           </div>
           <div className="det-nav">
             <button ref={cerrarRef} className="ghost det-cerrar" onClick={onCerrar} title="Cerrar (Esc)" aria-label="Cerrar">×</button>
           </div>
         </header>
+        {tipos && (
+          <nav className="qr-tipos" role="tablist" aria-label="Tipos de documento">
+            {Object.entries(tipos).map(([k, etiqueta]) => {
+              const info = infoTipo(k);
+              const n = todos.filter((r) => r.tipos.includes(k)).length;
+              return (
+                <button key={k} role="tab" aria-selected={k === tipo} className={k === tipo ? "on" : ""} title={etiqueta}
+                  style={{ ["--c1" as string]: info.c1, ["--c2" as string]: info.c2 }} onClick={() => elegirTipo(k)}>
+                  <span className="qt-ico"><Icono nombre={info.icono} tam={16} /></span>
+                  <span className="qt-txt"><b>{info.corto}</b><small>{n} requisitos</small></span>
+                </button>
+              );
+            })}
+          </nav>
+        )}
         <div className="qr-cuerpo">
           <nav className="qr-temas" role="tablist" aria-label="Temas">
             {temas.map((t) => {
               const n = reqs.filter((r) => r.tema === t);
               const graves = n.filter((r) => r.gravedad === "alta").length;
               return (
-                <button key={t} role="tab" aria-selected={t === tema} className={t === tema ? "on" : ""} onClick={() => { setTema(t); setAbierto(null); }}>
+                <button key={t} role="tab" aria-selected={t === temaActual} className={t === temaActual ? "on" : ""} onClick={() => { setTema(t); setAbierto(null); }}>
                   <span>{t}</span>
                   <small>{n.length}{graves ? <i className="g-dot g-alta" title={`${graves} de gravedad alta`} /> : null}</small>
                 </button>
@@ -277,11 +307,6 @@ function QueRevisamos({ label, reqs, temas, tipos, onCerrar }: { label: string; 
                 <button className="qr-req" aria-expanded={abierto === r.id} onClick={() => setAbierto(abierto === r.id ? null : r.id)}>
                   <i className={`g-dot g-${r.gravedad}`} title={`gravedad ${r.gravedad}`} />
                   <span className="qr-req-t">{r.titulo}</span>
-                  {tipos && r.tipos.map((t) => (
-                    <span key={t} className="qr-tipo" style={{ ["--c1" as string]: infoTipo(t).c1, ["--c2" as string]: infoTipo(t).c2 }}>
-                      <Icono nombre={infoTipo(t).icono} tam={11} /> {infoTipo(t).corto}
-                    </span>
-                  ))}
                   <span className="qr-art">{r.articulo}</span>
                   <span className="qr-chev" aria-hidden>›</span>
                 </button>
